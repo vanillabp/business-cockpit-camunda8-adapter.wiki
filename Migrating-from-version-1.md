@@ -6,13 +6,13 @@ deployment of your models and a handful of behaviours the cockpit shows you.
 1. [The dependency](#the-dependency)<br>
    Which artifact replaces the two version-1 ones, and which line of it to take.
 1. [The configuration](#the-configuration)<br>
-   Where the keys moved, and what happens to one you leave behind.
+   Why it stays as it is, and which section of it the adapter took over.
 1. [The first deployment produces a new process version](#the-first-deployment-produces-a-new-process-version)<br>
    Why, what it costs and what to watch while it happens.
 1. [What the cockpit shows differently](#what-the-cockpit-shows-differently)<br>
    The behaviours you will notice in the cockpit after the upgrade.
 1. [What is gone](#what-is-gone)<br>
-   Settings, a Kafka consumer and a database table the version-2 extension does without.
+   A setting, a Kafka consumer and a database table the version-2 extension does without.
 
 ## The dependency
 
@@ -28,33 +28,23 @@ This one is an extension of the VanillaBP core and depends on nothing of the sor
 
 ## The configuration
 
-Every key moved from `vanillabp.cockpit` to `vanillabp.extensions.business-cockpit`, and from
-`vanillabp.workflow-modules.<id>.cockpit` to
-`vanillabp.workflow-modules.<id>.extensions.business-cockpit`. What version 1 wrote per workflow and per
-user task moved into that same section, below `workflows.<process>`, rather than staying where it was.
-The full table, key by key, is on the [Configuration](Configuration) page.
+Your configuration stays where it is. The keys are the ones version 1 read, in the places version 1
+read them: `vanillabp.cockpit` for the whole application, `vanillabp.workflow-modules.<id>.cockpit`
+for a workflow module, and `vanillabp.workflow-modules.<id>.workflows.<process>.cockpit` with its
+`user-tasks.<task>.cockpit` for the two levels below it. A list stays a list and the group hierarchy
+stays a map of lists. What a key means is on the [Configuration](Configuration) page, and what went
+and why is in the last section of it.
 
-The client which sends the reports keeps what version 1 could configure about it: the OAuth flow, the
-timeouts, the proxy and the truststore, under the same names below the new prefix. The timeouts are
-written as a span of time now (`1500ms`, `PT20S`) instead of as a number of milliseconds.
+The one section which does change is the cockpit's own `camunda8` block below a workflow module.
+Those keys described workers on the same cluster the adapter already talks to, and the adapter's own
+keys below `vanillabp.adapters.<id>` are read instead, so an application which tuned its adapter has
+tuned the cockpit's workers with it. `workflow-visibility-timeout` is gone altogether, together with
+the waiting it configured.
 
-A version-1 key left in place has no effect, and what happens next depends on whether the module says
-anything under the version-2 keys at all.
-
-A module which says something and leaves something out ends the boot, and the message lists every gap
-of the application with the key which fixes it. A module which says NOTHING - one whose whole cockpit
-configuration is still the version-1 one - is read as a module which does not want to report, and the
-application boots. That is the case to watch for while upgrading, because nothing fails. Two things
-show it:
-
-- one line per such module while the application starts,
-  `Workflow module 'x' reports nothing to the Business Cockpit: it configures none of the extension's
-  settings. Set 'vanillabp.workflow-modules.x.extensions.business-cockpit.workflow-module-uri' to let
-  it report as well.` It is logged at INFO, so an application which starts at that level sees it
-  without being asked;
-- the cockpit server never hears of the module: no registration arrives, and the module shows up in no
-  list the cockpit renders. A module which reported before the upgrade and reports nothing after it has
-  its keys in the old place.
+A key which is gone, `rest.log` and `rest.retry.*` among them, does nothing on Spring Boot where it
+is left standing, and on Quarkus it ends the build with a message naming it: that platform refuses a
+key below `vanillabp` which nothing reads. A workflow module which writes some of its keys and leaves
+the rest out ends the boot with a message naming every gap of the application.
 
 ## The first deployment produces a new process version
 
@@ -127,12 +117,9 @@ The cockpit's own tables are gone. Version 1 kept its own record of the deployme
 instances it had seen; what the cockpit needs is read from the cluster when it is needed, and what has to
 survive a crash is the outbox entry VanillaBP already writes.
 
-`user-tasks-enabled` and `workflow-list-enabled` switched the two halves of the cockpit off. A workflow
-module which is to report nothing leaves the extension unconfigured instead, which the log says while
-the application starts.
-
 `group-hierarchy-bean-name` pointed at a bean which built the group hierarchy. The hierarchy is
-configuration now, written under `group-hierarchy.<group>`.
+configuration, and which groups may see a workflow module is answered by the
+`WorkflowModuleDetailsProvider` bean.
 
 Every key with its successor, including the ones which have none, is on the
 [Configuration](Configuration) page.

@@ -87,19 +87,19 @@ Where the cockpit server is, and what the cockpit has to know about your workflo
 
 ```yaml
 vanillabp:
-  extensions:
-    business-cockpit:
-      rest:
-        base-url: http://localhost:8080
+  cockpit:
+    rest:
+      base-url: http://localhost:8080
   workflow-modules:
     taxi-ride:
-      extensions:
-        business-cockpit:
-          workflow-module-uri: http://localhost:8081/taxi-ride
-          ui-uri-type: WEBPACK_MF_REACT
-          ui-uri-path: /remoteEntry.js
-          i18n-languages: en, de
-          bpmn-description-language: en
+      cockpit:
+        workflow-module-uri: http://localhost:8081/taxi-ride
+        ui-uri-type: WEBPACK_MF_REACT
+        ui-uri-path: /remoteEntry.js
+        i18n-languages:
+          - en
+          - de
+        bpmn-description-language: en
 ```
 
 Every key is described on the [Configuration](Configuration) page, and a gap in this section ends the boot

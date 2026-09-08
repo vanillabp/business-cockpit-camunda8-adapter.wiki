@@ -1,12 +1,23 @@
-Every key the Business Cockpit reads lives below the two locations VanillaBP reserves for an extension:
+Every key the Business Cockpit reads is the key version 1 read, in the place version 1 read it:
 
 ```
-vanillabp.extensions.business-cockpit.<key>
-vanillabp.workflow-modules.<moduleId>.extensions.business-cockpit.<key>
+vanillabp.cockpit.<key>
+vanillabp.workflow-modules.<moduleId>.cockpit.<key>
+vanillabp.workflow-modules.<moduleId>.workflows.<process>.cockpit.<key>
+vanillabp.workflow-modules.<moduleId>.workflows.<process>.user-tasks.<task>.cockpit.<key>
 ```
 
-A workflow module's value wins per key, and the module keeps whatever the global section says about the
-rest, so a setting which is the same everywhere is written once at the top.
+The most specific value wins per key: what a user task says beats what its workflow says, and what a
+workflow says beats what its workflow module says. What holds for the whole application, which is the
+transport, the templates and the two switches, is written once at the top and exists nowhere else.
+
+VanillaBP reads nothing below `vanillabp.cockpit`, so the cockpit binds that part of the tree itself on
+both platforms. On Quarkus that binding is also what lets the application start, because a key below
+`vanillabp` which nothing declares ends the startup there: a misspelled key ends the Quarkus build with
+a message naming it and the key it was nearest to, and a key of version 1 which is gone ends it with
+what became of that key. Spring Boot ignores both. A workflow module's own
+defaults file (`<moduleId>.yaml` next to its BPMN files) carries these keys as well, below everything the
+application itself writes.
 
 1. [What the Camunda 8 half reads](#what-the-camunda-8-half-reads)<br>
    The keys of the cluster it listens to, all of them the adapter's own.
@@ -14,8 +25,8 @@ rest, so a setting which is the same everywhere is written once at the top.
    The cockpit server's address, or the Kafka brokers, and the templates.
 1. [What a workflow module tells the cockpit](#what-a-workflow-module-tells-the-cockpit)<br>
    Where the module answers, how its forms are served and in which languages it reports.
-1. [The version 1 keys and what they became](#the-version-1-keys-and-what-they-became)<br>
-   Every key of the version-1 adapter with its successor, or with the reason it has none.
+1. [What changed against version 1](#what-changed-against-version-1)<br>
+   The keys which are gone, the keys which are new, and the two settings which behave differently.
 
 ## What the Camunda 8 half reads
 
@@ -48,15 +59,19 @@ rather than repeated forever.
 Exactly one transport is configured. Neither of them, or both, ends the boot with a message naming the
 keys of both.
 
+These keys stand below `vanillabp.cockpit`.
+
 | Key | What it is |
 |---|---|
+| `user-tasks-enabled` | `false` stops user tasks from being reported at all |
+| `workflow-list-enabled` | `false` stops workflows from being reported at all |
 | `rest.base-url` | The address of the cockpit server's BPMS API, and with it the choice of the REST transport |
-| `rest.username` | The user of the basic authentication the server expects, where it expects one |
-| `rest.password` | The password belonging to it |
+| `rest.authentication.basic` | `true` sends a basic authentication with every report |
+| `rest.authentication.username`, `rest.authentication.password` | The user it is sent with |
 | `rest.authentication.oauth.base-url` | Where tokens are issued, and with it the choice of the client-credentials flow |
 | `rest.authentication.oauth.client-id`, `…client-secret` | The client the token is asked for |
 | `rest.authentication.oauth.basic` | `true` sends the client in an `Authorization` header instead of in the token request |
-| `rest.connect-timeout`, `rest.read-timeout` | How long connecting and answering may take, e.g. `1500ms` or `PT20S` |
+| `rest.connect-timeout`, `rest.read-timeout` | How long connecting and answering may take, as the number of milliseconds version 1 expected or written with a unit (`1500ms`, `PT20S`); 1.5 and 10 seconds by default |
 | `rest.proxy.host`, `rest.proxy.port` | The HTTP proxy the cockpit server is reached through |
 | `rest.proxy.username`, `rest.proxy.password` | The user that proxy expects, where it expects one |
 | `rest.verify-ssl` | `false` switches the certificate check off altogether |
@@ -68,144 +83,115 @@ keys of both.
 | `kafka.properties.<name>` | Any further producer setting, handed to the client unchanged |
 | `template-loader-path` | The directory the title templates are loaded from |
 
+The client-credentials flow configures its own connection, the way it did in version 1:
+`connect-timeout`, `read-timeout`, `verify-ssl`, `ssl-truststore-filename`, `ssl-truststore-password`
+and `proxy.*` below `rest.authentication.oauth` describe the way to the authorization server and
+inherit nothing from `rest.*`.
+
+There is no key switching a request log on: the REST client logs through SLF4J, so set the logger
+`io.vanillabp.cockpit.bpms.api.v1_1.BpmsApi` to `DEBUG` to see what is sent.
+
 ## What a workflow module tells the cockpit
 
-These are usually written per workflow module, because that is what they are about.
+These stand below `vanillabp.workflow-modules.<moduleId>.cockpit`, because that is what they are about.
 
 | Key | What it is |
 |---|---|
 | `workflow-module-uri` | Where the module answers the cockpit's provider APIs |
 | `ui-uri-type` | `EXTERNAL` or `WEBPACK_MF_REACT` |
 | `ui-uri-path` | Where the module's forms are served from |
-| `i18n-languages` | The languages titles are reported in, comma separated |
+| `i18n-languages` | The languages titles are reported in, written as a list |
 | `bpmn-description-language` | The language the names in the BPMN files are written in; mandatory without templates |
-| `group-hierarchy.<group>` | Which groups a group stands for, comma separated |
+| `group-hierarchy.<group>` | Which groups a group stands for, written as a list |
 | `template-path` | The segment this module contributes to the template lookup path |
 
 A gap is reported at startup, and every gap of the application is reported in one boot, each line naming
-the key which fixes it.
+the key which fixes it. A workflow module which writes none of these keys reports nothing to the cockpit,
+and the log says so while the application starts.
 
 Three of these mean something for a single workflow as well, and one of them for a single user task.
-Both levels stand INSIDE the module's own section, below `workflows`, and the most specific value wins
-per key:
+Both levels have a `cockpit` section of their own, and the most specific value wins per key:
 
 ```yaml
 vanillabp:
   workflow-modules:
     taxi-ride:
-      extensions:
-        business-cockpit:
-          i18n-languages: en,de
-          workflows:
-            TaxiRide:
-              i18n-languages: fr
-              template-path: rides
-              user-tasks:
-                approve:
-                  template-path: approval
+      cockpit:
+        i18n-languages:
+          - en
+          - de
+        group-hierarchy:
+          TEAM_LEAD:
+            - TEAM_MEMBER
+            - ASSISTANT
+      workflows:
+        TaxiRide:
+          cockpit:
+            i18n-languages:
+              - fr
+            template-path: rides
+          user-tasks:
+            approve:
+              cockpit:
+                template-path: approval
 ```
 
 | Key | What it is |
 |---|---|
-| `workflows.<process>.i18n-languages` | The languages this workflow's titles are reported in |
-| `workflows.<process>.bpmn-description-language` | The language this workflow's BPMN names are written in |
-| `workflows.<process>.template-path` | The segment this workflow contributes to the template lookup path |
-| `workflows.<process>.user-tasks.<task>.template-path` | The segment this user task contributes |
+| `workflows.<process>.cockpit.i18n-languages` | The languages this workflow's titles are reported in |
+| `workflows.<process>.cockpit.bpmn-description-language` | The language this workflow's BPMN names are written in |
+| `workflows.<process>.cockpit.template-path` | The segment this workflow contributes to the template lookup path |
+| `workflows.<process>.user-tasks.<task>.cockpit.template-path` | The segment this user task contributes |
 
 The module still says `i18n-languages` and `bpmn-description-language` itself; a workflow which
 disagrees overrules it for its own reports.
 
-## The version 1 keys and what they became
+## What changed against version 1
 
-Version 1 of the Business Cockpit configured the same things below `vanillabp.cockpit` and
-`vanillabp.workflow-modules.<id>.cockpit`.
+Every key not named here is the key it was, in the place it was. These are gone, one reason each:
 
-| Version 1 | Version 2 |
+| Version 1 key | Why it is gone |
 |---|---|
-| `vanillabp.cockpit.rest.base-url` | `vanillabp.extensions.business-cockpit.rest.base-url` |
-| `vanillabp.cockpit.rest.authentication.username` | `vanillabp.extensions.business-cockpit.rest.username` |
-| `vanillabp.cockpit.rest.authentication.password` | `vanillabp.extensions.business-cockpit.rest.password` |
-| `vanillabp.cockpit.rest.authentication.basic` | gone; a user name and a password are sent as basic authentication and there is no second scheme to choose between |
-| `vanillabp.cockpit.rest.authentication.oauth.base-url`, `.client-id`, `.client-secret`, `.basic` | the same keys below `vanillabp.extensions.business-cockpit` |
-| `vanillabp.cockpit.rest.connect-timeout` | `…business-cockpit.rest.connect-timeout`, written as a span of time (`1500ms`, `PT20S`) instead of a number of milliseconds |
-| `vanillabp.cockpit.rest.read-timeout` | `…business-cockpit.rest.read-timeout`, as a span of time as well |
-| `vanillabp.cockpit.rest.log` | gone; the client logs through SLF4J, so the logging configuration switches it on - set the logger `io.vanillabp.cockpit.bpms.api.v1_1.BpmsApi` to DEBUG |
-| `vanillabp.cockpit.rest.proxy.host`, `.port`, `.username`, `.password` | the same keys below `vanillabp.extensions.business-cockpit` |
-| `vanillabp.cockpit.rest.verify-ssl` | `…business-cockpit.rest.verify-ssl` |
-| `vanillabp.cockpit.rest.ssl-truststore-filename` | `…business-cockpit.rest.ssl-truststore-filename` |
-| `vanillabp.cockpit.rest.ssl-truststore-password` | `…business-cockpit.rest.ssl-truststore-password` |
-| `vanillabp.cockpit.rest.additional-get-parameters.<name>` | gone; it appended query parameters to GET requests, and every report is a POST |
-| `vanillabp.cockpit.rest.retry.enabled`, `.max-attempts`, `.period`, `.max-period` | `vanillabp.outbox.*`, which is where a report waiting to be repeated is configured now |
-| `vanillabp.cockpit.kafka.topics.user-task` | `vanillabp.extensions.business-cockpit.kafka.topics.user-task` |
-| `vanillabp.cockpit.kafka.topics.workflow` | `vanillabp.extensions.business-cockpit.kafka.topics.workflow` |
-| `vanillabp.cockpit.kafka.topics.workflow-module` | `vanillabp.extensions.business-cockpit.kafka.topics.workflow-module` |
-| `vanillabp.cockpit.kafka.group-id-suffix` | gone; it made a consumer group unique, and the extension only produces |
-| `vanillabp.cockpit.template-loader-path` | `vanillabp.extensions.business-cockpit.template-loader-path` |
-| `vanillabp.workflow-modules.<id>.cockpit.workflow-module-uri` | `vanillabp.workflow-modules.<id>.extensions.business-cockpit.workflow-module-uri` |
-| `vanillabp.workflow-modules.<id>.cockpit.ui-uri-type` | `…extensions.business-cockpit.ui-uri-type` |
-| `vanillabp.workflow-modules.<id>.cockpit.ui-uri-path` | `…extensions.business-cockpit.ui-uri-path` |
-| `vanillabp.workflow-modules.<id>.cockpit.i18n-languages` | `…extensions.business-cockpit.i18n-languages` |
-| `vanillabp.workflow-modules.<id>.cockpit.bpmn-description-language` | `…extensions.business-cockpit.bpmn-description-language` |
-| `vanillabp.workflow-modules.<id>.cockpit.group-hierarchy` | `…extensions.business-cockpit.group-hierarchy.<group>` |
-| `vanillabp.workflow-modules.<id>.cockpit.template-path` | `…extensions.business-cockpit.template-path` |
-| `vanillabp.cockpit.jwt.hmacSHA256-base64` | not part of the extension; those keys configured the workflow module's own security |
-| `vanillabp.cockpit.jwt.cookie.*` | not part of the extension, for the same reason |
-| `vanillabp.cockpit.user-tasks-enabled` | gone; a workflow module which is to report nothing leaves the extension unconfigured |
-| `vanillabp.cockpit.workflow-list-enabled` | gone, for the same reason |
-| `vanillabp.workflow-modules.<id>.cockpit.group-hierarchy-bean-name` | gone |
-| `vanillabp.workflow-modules.<id>.workflows.<wf>.cockpit.bpmn-description-language` | `…extensions.business-cockpit.workflows.<wf>.bpmn-description-language`, inside the module's own section |
-| `vanillabp.workflow-modules.<id>.workflows.<wf>.cockpit.i18n-languages` | `…extensions.business-cockpit.workflows.<wf>.i18n-languages` |
-| `vanillabp.workflow-modules.<id>.workflows.<wf>.cockpit.template-path` | `…extensions.business-cockpit.workflows.<wf>.template-path` |
-| `vanillabp.workflow-modules.<id>.workflows.<wf>.user-tasks.<task>.cockpit.template-path` | `…extensions.business-cockpit.workflows.<wf>.user-tasks.<task>.template-path` |
-| `workerId` | gone |
-| `spring.kafka.bootstrap-servers` (the application's own) | `…business-cockpit.kafka.bootstrap-servers`; the extension builds its own producer and reads it itself |
-| `spring.kafka.producer.*` (the application's own) | `…business-cockpit.kafka.properties.*` |
-| `vanillabp.workflow-modules.<id>.adapters.camunda8.workflow-visibility-timeout` | gone; nothing waits for the cluster inside a business transaction any more, see below |
-| `vanillabp.workflow-modules.<id>.adapters.camunda8.use-tenants` | gone as a key of the cockpit; whether a workflow module lives in a tenant is `vanillabp.adapters.<id>.name-clash-avoidance` now, and its default `by-adapter` is what `use-tenants: true` was |
-| `vanillabp.workflow-modules.<id>.adapters.camunda8.tenant-id` | `vanillabp.adapters.<id>.tenant-id`, the Camunda 8 adapter's own key; unset, the tenant is the workflow module id, as in version 1 |
-| `…adapters.camunda8.task-timeout` (per workflow module, per workflow, per task) | `…adapters.<id>.job-timeout`, the adapter's own key, resolved at the same levels; the cockpit's workers ask it at the workflow module, one worker serving a job type across every process using it |
-| `…adapters.camunda8.poll-interval` (per workflow module, per workflow, per task) | `vanillabp.adapters.<id>.poll-interval`, the adapter's own key, per adapter rather than per workflow or task |
-| `…adapters.camunda8.poll-request-timeout` (same three levels) | `vanillabp.adapters.<id>.request-timeout`, the adapter's own key, per adapter |
-| `…adapters.camunda8.stream-enabled` (same three levels) | `vanillabp.adapters.<id>.stream-enabled`, the adapter's own key, per adapter |
-| `…adapters.camunda8.stream-timeout` (same three levels) | `vanillabp.adapters.<id>.stream-timeout`, the adapter's own key, per adapter |
-| `io.vanillabp.businesscockpit.tasklistener.prefixes` | gone; a job type of this extension is recognized by its own prefix and nothing has to be listed |
-| `io.vanillabp.businesscockpit.executionlistener.prefixes` | gone, for the same reason |
+| `vanillabp.cockpit.rest.log` | the client logs through SLF4J, so set the logger `io.vanillabp.cockpit.bpms.api.v1_1.BpmsApi` to `DEBUG` |
+| `vanillabp.cockpit.rest.additional-get-parameters.<name>` | it appended query parameters to GET requests, and every report is a POST |
+| `vanillabp.cockpit.rest.retry.enabled`, `.max-attempts`, `.period`, `.max-period` | a failed report waits in the outbox and is repeated from there, which `vanillabp.outbox.*` configures |
+| `vanillabp.cockpit.kafka.group-id-suffix` | it made a consumer group unique, and the extension only produces |
+| `vanillabp.cockpit.jwt.hmacSHA256-base64`, `vanillabp.cockpit.jwt.cookie.*` | version 1 bound them and read them nowhere, and the cockpit server configures its own tokens |
+| `vanillabp.workflow-modules.<id>.cockpit.group-hierarchy-bean-name` | the hierarchy is configuration, and which groups may see a module is answered by the `WorkflowModuleDetailsProvider` bean |
+| `workerId` | it named the instance a report came from, and the extension takes the host name for that |
+| `spring.application.name` | only the Camunda 8 exporter path read it, and that path is gone |
+| `spring.kafka.consumer.*`, `camunda.zeebe.kafka-exporter.topic-name` | version 1 also consumed a topic a Camunda 8 exporter wrote, and version 2 learns the same from the listeners it puts into the models |
+| `io.vanillabp.businesscockpit.tasklistener.prefixes`, `io.vanillabp.businesscockpit.executionlistener.prefixes`, `io.vanillabp.deployment.priority` | entries of an in-memory map of version 1's deployment rather than keys of a configuration file; a job type of this extension is recognized by its own prefix |
 
-Everything version 1 knew about the connection to the cockpit server is still configurable: the OAuth
-client-credentials flow, the connect and read timeouts, the proxy, the truststore and the switch which
-turns the certificate check off. Only the spelling of the two timeouts changed, from a number of
-milliseconds to a span of time (`1500ms`, `PT20S`).
+Three keys are not version 1's. `vanillabp.cockpit.kafka.bootstrap-servers` and
+`vanillabp.cockpit.kafka.properties.*` are what version 1 took from `spring.kafka.bootstrap-servers`
+and `spring.kafka.producer.*`: the cockpit builds its own producer now, and does so on both platforms.
+`vanillabp.cockpit.process-engine-api.remembered-user-tasks` belongs to the cockpit's
+Process-Engine-API half and does nothing in an application running on Camunda 8.
 
-`rest.log` is gone, because the logging configuration answers it: the client logs through SLF4J, so
-setting the logger `io.vanillabp.cockpit.bpms.api.v1_1.BpmsApi` to DEBUG is what switches the requests
-on. `rest.additional-get-parameters` appended query
-parameters to GET requests, and every report is a POST. `kafka.group-id-suffix` named a consumer group,
-and the extension only sends. `user-tasks-enabled` and `workflow-list-enabled` switched the two halves
-of the cockpit off; a workflow module which is to report nothing leaves the extension unconfigured
-instead, and the log says so while the application starts. `group-hierarchy-bean-name` pointed at a
-bean building the group hierarchy, which is written as configuration now under `group-hierarchy.<group>`.
-The `jwt` keys were never the extension's: they configured the workflow module's own security.
-`workerId` was a property of the application rather than of the cockpit, and it named the instance a
-report came from; the extension takes the host name for that and asks for nothing.
+The keys the cockpit had of its own below `vanillabp.workflow-modules.<id>.adapters.camunda8` are the
+Camunda 8 adapter's now:
 
-The five worker keys of version 1 (`task-timeout`, `poll-interval`, `poll-request-timeout`,
-`stream-enabled`, `stream-timeout`) were the cockpit's own copy of what the Camunda 8 adapter already
-configured, and version 2 reads the adapter's. A worker of the cockpit is a worker on the same cluster,
-so it is opened the way the adapter opens its own. The three finer levels the four poll and stream keys
-had are gone with them: those settings describe a connection rather than a task, and the adapter keeps
-them per adapter id.
+| Version 1 key | What reads it now |
+|---|---|
+| `use-tenants` | `vanillabp.adapters.<id>.name-clash-avoidance`, whose default `by-adapter` is what `use-tenants: true` was |
+| `tenant-id` | `vanillabp.adapters.<id>.tenant-id`; unset, the tenant is the workflow module id, as in version 1 |
+| `task-timeout` (per workflow module, per workflow, per task) | `vanillabp.adapters.<id>.job-timeout`, resolved at the same levels; the cockpit's workers ask it at the workflow module, one worker serving a job type across every process using it |
+| `poll-interval` (same three levels) | `vanillabp.adapters.<id>.poll-interval`, per adapter rather than per workflow or task |
+| `poll-request-timeout` (same three levels) | `vanillabp.adapters.<id>.request-timeout`, per adapter |
+| `stream-enabled` (same three levels) | `vanillabp.adapters.<id>.stream-enabled`, per adapter |
+| `stream-timeout` (same three levels) | `vanillabp.adapters.<id>.stream-timeout`, per adapter |
+| `workflow-visibility-timeout` | nothing; the waiting it configured is gone, see below |
 
-The two finer levels of version 1 are there as well, in a different place: what stood below
-`vanillabp.workflow-modules.<id>.workflows.<wf>.cockpit` now stands inside the module's own extension
-section, below `workflows.<wf>`. That is where an extension's keys have to live - the VanillaBP core
-reserves that section and hands over whatever is below it, while a key written outside it is one Quarkus
-refuses because nothing declared it.
+Those five worker keys were the cockpit's own copy of what the Camunda 8 adapter already configured. A
+worker of the cockpit is a worker on the same cluster, so it is opened the way the adapter opens its
+own. The three finer levels the four poll and stream keys had are gone with them: those settings
+describe a connection rather than a task, and the adapter keeps them per adapter id.
 
-The Kafka connection is configured by the extension itself now rather than taken from the application's
-Spring Kafka settings, which is why `kafka.bootstrap-servers` and `kafka.properties.*` exist. Version 1
-also CONSUMED a Kafka topic which a Camunda 8 exporter wrote, as a second way of learning what the
-cluster did; version 2 learns it from the listeners it puts into the models, so that receiver and
-everything configuring it is gone.
+Two things behave differently while they are spelled the same. The timeouts accept the number of
+milliseconds version 1 expected and the spelling both platforms use, and they keep version 1's defaults
+of 1.5 and 10 seconds. And every setting is read and validated while the application starts rather than
+when the first event arrives, so the log of the first boot is what you work from.
 
 `workflow-visibility-timeout` said how long version 1 would keep asking the cluster for a workflow it had
 just been told about, inside the transaction of the caller. Version 2 asks once: a report of something the

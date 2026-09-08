@@ -1,3 +1,19 @@
+This page names every key the Business Cockpit reads in an application whose workflows run on Camunda 8,
+and what changed against version 1.
+
+1. [Where the keys live](#where-the-keys-live)<br>
+   The four sections the cockpit is configured in, and which of them wins.
+1. [What the Camunda 8 half reads](#what-the-camunda-8-half-reads)<br>
+   The keys of the cluster it listens to, all of them the adapter's own.
+1. [Where the reports go](#where-the-reports-go)<br>
+   The cockpit server's address, or the Kafka brokers, and the templates.
+1. [What a workflow module tells the cockpit](#what-a-workflow-module-tells-the-cockpit)<br>
+   Where the module answers, how its forms are served and in which languages it reports.
+1. [What changed against version 1](#what-changed-against-version-1)<br>
+   The keys which are gone, the keys which are new, and the two settings which behave differently.
+
+## Where the keys live
+
 Every key the Business Cockpit reads is the key version 1 read, in the place version 1 read it:
 
 ```
@@ -18,15 +34,6 @@ a message naming it and the key it was nearest to, and a key of version 1 which 
 what became of that key. Spring Boot ignores both. A workflow module's own
 defaults file (`<moduleId>.yaml` next to its BPMN files) carries these keys as well, below everything the
 application itself writes.
-
-1. [What the Camunda 8 half reads](#what-the-camunda-8-half-reads)<br>
-   The keys of the cluster it listens to, all of them the adapter's own.
-1. [Where the reports go](#where-the-reports-go)<br>
-   The cockpit server's address, or the Kafka brokers, and the templates.
-1. [What a workflow module tells the cockpit](#what-a-workflow-module-tells-the-cockpit)<br>
-   Where the module answers, how its forms are served and in which languages it reports.
-1. [What changed against version 1](#what-changed-against-version-1)<br>
-   The keys which are gone, the keys which are new, and the two settings which behave differently.
 
 ## What the Camunda 8 half reads
 

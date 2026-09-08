@@ -28,11 +28,31 @@ This one is an extension of the VanillaBP core and depends on nothing of the sor
 
 Every key moved from `vanillabp.cockpit` to `vanillabp.extensions.business-cockpit`, and from
 `vanillabp.workflow-modules.<id>.cockpit` to
-`vanillabp.workflow-modules.<id>.extensions.business-cockpit`. The full table, key by key, is on the
-[Configuration](Configuration) page.
+`vanillabp.workflow-modules.<id>.extensions.business-cockpit`. What version 1 wrote per workflow and per
+user task moved into that same section, below `workflows.<process>`, rather than staying where it was.
+The full table, key by key, is on the [Configuration](Configuration) page.
 
-Nothing is silently ignored: a version-1 key left in place has no effect, and the extension ends the boot
-naming the version-2 key it is missing.
+The client which sends the reports keeps what version 1 could configure about it: the OAuth flow, the
+timeouts, the proxy and the truststore, under the same names below the new prefix. The timeouts are
+written as a span of time now (`1500ms`, `PT20S`) instead of as a number of milliseconds.
+
+A version-1 key left in place has no effect, and what happens next depends on whether the module says
+anything under the version-2 keys at all.
+
+A module which says something and leaves something out ends the boot, and the message lists every gap
+of the application with the key which fixes it. A module which says NOTHING - one whose whole cockpit
+configuration is still the version-1 one - is read as a module which does not want to report, and the
+application boots. That is the case to watch for while upgrading, because nothing fails. Two things
+show it:
+
+- one line per such module while the application starts,
+  `Workflow module 'x' reports nothing to the Business Cockpit: it configures none of the extension's
+  settings. Set 'vanillabp.workflow-modules.x.extensions.business-cockpit.workflow-module-uri' to let
+  it report as well.` It is logged at INFO, so an application which starts at that level sees it
+  without being asked;
+- the cockpit server never hears of the module: no registration arrives, and the module shows up in no
+  list the cockpit renders. A module which reported before the upgrade and reports nothing after it has
+  its keys in the old place.
 
 ## The first deployment produces a new process version
 
@@ -42,9 +62,13 @@ case the workflow was about; version 1 filled that gap from a Kafka topic and fr
 Version 2 puts an `end` execution listener on every start event of the process instead, which runs once
 the variables are there, and keeps the `end` listener at the process.
 
-The task listeners of a user task are unchanged, byte for byte, including where they sit among the other
-listeners of that task. The start events are the difference, so the model your application deploys after
-the upgrade differs from the one the cluster holds, and Camunda stores it as a new process version.
+What is unchanged byte for byte are the cockpit's OWN three task listeners of a user task: their type,
+their zero retries and where they sit among the listeners the task already carries. That is what this
+repository promises and what its tests measure. What VanillaBP's own Camunda 8 adapter writes into a
+model is that adapter's business and its own upgrade notes; this page says nothing about it.
+
+The start events are the difference the cockpit makes, so the model your application deploys after the
+upgrade differs from the one the cluster holds, and Camunda stores it as a new process version.
 
 What that means:
 
@@ -101,8 +125,9 @@ The cockpit's own tables are gone. Version 1 kept its own record of the deployme
 instances it had seen; what the cockpit needs is read from the cluster when it is needed, and what has to
 survive a crash is the outbox entry VanillaBP already writes.
 
-`user-tasks-enabled` and `workflow-list-enabled` switched the two halves of the cockpit off. An
-application which wants neither leaves the extension out of its dependencies.
+`user-tasks-enabled` and `workflow-list-enabled` switched the two halves of the cockpit off. A workflow
+module which is to report nothing leaves the extension unconfigured instead, which the log says while
+the application starts.
 
 `group-hierarchy-bean-name` pointed at a bean which built the group hierarchy. The hierarchy is
 configuration now, written under `group-hierarchy.<group>`.

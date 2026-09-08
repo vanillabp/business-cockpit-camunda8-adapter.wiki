@@ -28,8 +28,10 @@ adds what a user of the Camunda 8 half has to know:
 ## Getting started
 
 Your application already runs on VanillaBP 2 with the Camunda 8 adapter and already has an outbox store.
-Everything the cockpit observes is written into that store first and sent afterwards, so nothing is lost
-when the cockpit server is down and nothing is reported for a workflow which was rolled back.
+Everything the cockpit observes is written into the store the workflow aggregate it is about lives in,
+and sent afterwards, so nothing is lost when the cockpit server is down and nothing is reported for a
+workflow which was rolled back. An application whose aggregates live in more than one store is fine:
+each report goes into the store of the case it belongs to.
 
 Your cluster needs secondary storage, which the Camunda 8 adapter requires anyway. Everything the cockpit
 is told about a task or a workflow is read from that storage rather than from the engine, so a cluster
@@ -163,10 +165,14 @@ dispatched, so a report carries the current state rather than the state at the m
 repeated changes of one task collapse into one report.
 
 The `end` listener of a start event reports the workflow as created, the one at the process reports it as
-completed, and the three task listeners report a user task as created, cancelled and completed. A workflow
-somebody terminated is not reported before Camunda 8.10: the cluster has no listener for it, and the
-process listener does not run when an instance is cancelled. The user tasks of such a workflow are
-reported as cancelled, because their `canceling` listener does run.
+completed, and the three task listeners report a user task as created, cancelled and completed.
+
+Terminating an instance is the case Camunda 8 has no listener for before 8.10, and what the cockpit then
+hears is exactly this: the user tasks of that workflow arrive as cancelled, because their `canceling`
+listener does run, while nothing arrives about the workflow itself - no completion either, since the
+`end` listener of a process does not run when the instance is cancelled. So the cockpit keeps showing
+such a case as it last heard about it, with its task list emptied, until the `canceled` execution
+listener of 8.10 can be wired.
 
 A process started by a call activity reports nothing of its own. It carries the same workflow aggregate as
 the workflow which called it, and that workflow is the business case; a user task inside it is reported as

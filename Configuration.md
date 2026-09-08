@@ -27,9 +27,11 @@ Configure the cluster there, and the cockpit follows.
 
 The lock of its workers is `job-timeout`, asked at the workflow module respectively at the adapter,
 because one worker serves a job type across every process using it and a lock resolved per process would
-be several. `stream-enabled`, `stream-timeout`, `poll-interval` and `request-timeout` reach those workers
-as well, exactly as the adapter's own workers get them, so an application which tuned its adapter tuned
-the cockpit's workers with it.
+be several. `stream-enabled`, `poll-interval` and `request-timeout` are never set on a worker of the
+cockpit: the adapter puts them on the client it builds, every worker of that client inherits them, and an
+environment variable can still overrule them there. `stream-timeout` has no such client-wide setting, so
+the cockpit's workers read it from the adapter's configuration themselves. Either way, an application
+which tuned its adapter tuned the cockpit's workers with it.
 
 There is one thing about your cluster the cockpit insists on, and the adapter insists on it too: it has to
 have secondary storage (`camunda.data.secondary-storage.type`). Everything the cockpit is told about a

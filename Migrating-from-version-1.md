@@ -4,7 +4,7 @@ An application which ran the version-1 Business Cockpit adapter for Camunda 8 ke
 deployment of your models and a handful of behaviours the cockpit shows you.
 
 1. [The dependency](#the-dependency)<br>
-   Which artifact replaces the version-1 one, and which line of it to take.
+   Which artifact replaces the two version-1 ones, and which line of it to take.
 1. [The configuration](#the-configuration)<br>
    Where the keys moved, and what happens to one you leave behind.
 1. [The first deployment produces a new process version](#the-first-deployment-produces-a-new-process-version)<br>
@@ -16,9 +16,11 @@ deployment of your models and a handful of behaviours the cockpit shows you.
 
 ## The dependency
 
-Version 1 was one artifact of the cockpit repository, `io.vanillabp.businesscockpit:camunda8`. It is
-replaced by the artifact of this repository, which comes in a variant per platform and in a line per
-Camunda 8 minor, see [Getting started](Home#getting-started). Version 1 had no Quarkus variant at all.
+Version 1 lived in the cockpit repository as
+`io.vanillabp.businesscockpit:camunda8-spring-boot-adapter`, which pulled
+`io.vanillabp.businesscockpit:adapters-commons` in with it. Both are replaced by the artifact of this
+repository, which comes in a variant per platform and in a line per Camunda 8 minor, see
+[Getting started](Home#getting-started). Version 1 had no Quarkus variant at all.
 
 The version-1 adapter depended on VanillaBP 1's `spring-boot-support`, which is why it could only run
 inside a Spring Boot application and only next to VanillaBP's own Camunda 8 adapter of the same release.

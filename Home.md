@@ -110,6 +110,12 @@ Nothing is configured per adapter id. The Camunda 8 half reads what it needs abo
 configured Camunda 8 adapter ids are two clusters, and both are watched: what the cockpit is told carries
 the id of the cluster the workflow runs on, which is what keeps a migration between two clusters apart.
 
+Which ids those are is VanillaBP's own answer, the same one the Camunda 8 adapter builds its clients
+for, so an id which stands only in `prioritized-adapters` is watched like any other. Each cluster is
+watched through workers of its own, subscribing to the job types that cluster's own models carry - the
+adapter says which cluster a deployment belongs to, so nothing is worked out from the identifiers in a
+model, which two clusters may spell differently.
+
 ## What the extension writes into your BPMN
 
 ### The listeners it adds

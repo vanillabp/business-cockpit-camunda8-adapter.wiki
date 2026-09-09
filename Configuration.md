@@ -56,7 +56,7 @@ have secondary storage (`camunda.data.secondary-storage.type`). Everything the c
 task or a workflow is read from there, so a cluster which cannot be searched serves the cockpit nothing.
 
 One key of the outbox is worth knowing here. A report of something which just happened is dispatched
-before the cluster made it searchable, and the extension then hands the entry back to be dispatched a
+before the cluster made it searchable, and the adapter then hands the entry back to be dispatched a
 moment later. `vanillabp.outbox.block-after-attempts` bounds that waiting: with its default of fifty
 attempts a report survives a cluster which is a minute and a half behind, and is blocked afterwards
 rather than repeated forever.
@@ -162,13 +162,13 @@ Every key not named here is the key it was, in the place it was. These are gone,
 | `vanillabp.cockpit.rest.log` | the client logs through SLF4J, so set the logger `io.vanillabp.cockpit.bpms.api.v1_1.BpmsApi` to `DEBUG` |
 | `vanillabp.cockpit.rest.additional-get-parameters.<name>` | it appended query parameters to GET requests, and every report is a POST |
 | `vanillabp.cockpit.rest.retry.enabled`, `.max-attempts`, `.period`, `.max-period` | a failed report waits in the outbox and is repeated from there, which `vanillabp.outbox.*` configures |
-| `vanillabp.cockpit.kafka.group-id-suffix` | it made a consumer group unique, and the extension only produces |
+| `vanillabp.cockpit.kafka.group-id-suffix` | it made a consumer group unique, and the adapter only produces |
 | `vanillabp.cockpit.jwt.hmacSHA256-base64`, `vanillabp.cockpit.jwt.cookie.*` | version 1 bound them and read them nowhere, and the cockpit server configures its own tokens |
 | `vanillabp.workflow-modules.<id>.cockpit.group-hierarchy-bean-name` | the hierarchy is configuration, and which groups may see a module is answered by the `WorkflowModuleDetailsProvider` bean |
-| `workerId` | it named the instance a report came from, and the extension takes the host name for that |
+| `workerId` | it named the instance a report came from, and the adapter takes the host name for that |
 | `spring.application.name` | only the Camunda 8 exporter path read it, and that path is gone |
 | `spring.kafka.consumer.*`, `camunda.zeebe.kafka-exporter.topic-name` | version 1 also consumed a topic a Camunda 8 exporter wrote, and version 2 learns the same from the listeners it puts into the models |
-| `io.vanillabp.businesscockpit.tasklistener.prefixes`, `io.vanillabp.businesscockpit.executionlistener.prefixes`, `io.vanillabp.deployment.priority` | entries of an in-memory map of version 1's deployment rather than keys of a configuration file; a job type of this extension is recognized by its own prefix |
+| `io.vanillabp.businesscockpit.tasklistener.prefixes`, `io.vanillabp.businesscockpit.executionlistener.prefixes`, `io.vanillabp.deployment.priority` | entries of an in-memory map of version 1's deployment rather than keys of a configuration file; a job type of this adapter is recognized by its own prefix |
 
 Three keys are not version 1's. `vanillabp.cockpit.kafka.bootstrap-servers` and
 `vanillabp.cockpit.kafka.properties.*` are what version 1 took from `spring.kafka.bootstrap-servers`
@@ -204,7 +204,7 @@ when the first event arrives, so the log of the first boot is what you work from
 just been told about, inside the transaction of the caller. Version 2 asks once: a report of something the
 cluster has not exported yet is handed back to the outbox and dispatched again later, and a change
 reported for a workflow the cluster does not know yet is not reported at all and says so in the log -
-which costs nothing, because such a workflow's own start is reported by this extension's start-event
+which costs nothing, because such a workflow's own start is reported by this adapter's start-event
 listener. How long a report keeps coming back is `vanillabp.outbox.block-after-attempts`.
 
 What else changes for an application coming from version 1 is on

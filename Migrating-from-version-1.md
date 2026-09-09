@@ -12,7 +12,7 @@ deployment of your models and a handful of behaviours the cockpit shows you.
 1. [What the cockpit shows differently](#what-the-cockpit-shows-differently)<br>
    The behaviours you will notice in the cockpit after the upgrade.
 1. [What is gone](#what-is-gone)<br>
-   A setting, a Kafka consumer and a database table the version-2 extension does without.
+   A setting, a Kafka consumer and a database table the version-2 adapter does without.
 
 ## The dependency
 
@@ -24,7 +24,7 @@ repository, which comes in a variant per platform and in a line per Camunda 8 mi
 
 The version-1 adapter depended on VanillaBP 1's `spring-boot-support`, which is why it could only run
 inside a Spring Boot application and only next to VanillaBP's own Camunda 8 adapter of the same release.
-This one is an extension of the VanillaBP core and depends on nothing of the sort.
+This one plugs into the VanillaBP core and depends on nothing of the sort.
 
 ## The configuration
 
@@ -65,7 +65,7 @@ upgrade differs from the one the cluster holds, and Camunda stores it as a new p
 What that means:
 
 - workflows which are already running stay on the version they were started on. They keep reporting their
-  user tasks, because the task listeners of that version are the version-1 ones and this extension serves
+  user tasks, because the task listeners of that version are the version-1 ones and this adapter serves
   their job types unchanged;
 - a workflow started after the upgrade runs on the new version and reports its start with the business
   case it belongs to;

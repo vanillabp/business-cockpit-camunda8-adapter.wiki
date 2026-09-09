@@ -2,12 +2,13 @@
 
 This adapter is what lets the [VanillaBP Business Cockpit](https://github.com/vanillabp/business-cockpit)
 show the user tasks and the business cases of an application whose workflows run on
-[Camunda 8](https://camunda.com/platform/). It is an extension of [VanillaBP](https://www.vanillabp.io)
-Version 2, not a BPMS adapter: the cluster belongs to the
-[VanillaBP Camunda 8 adapter](https://github.com/vanillabp/camunda8-adapter), and what this artifact adds
-is a pair of ears. A Camunda 8 cluster tells nobody what it is doing unless it is asked to, so the
-extension writes listeners into the models you deploy, serves the jobs those listeners produce, asks your
-application what a task or a case is about, and hands the result to the cockpit server.
+[Camunda 8](https://camunda.com/platform/). It is a cockpit adapter, not a BPMS adapter: the cluster
+belongs to the [VanillaBP Camunda 8 adapter](https://github.com/vanillabp/camunda8-adapter), and what
+this artifact adds is a pair of ears. It runs inside an application on
+[VanillaBP](https://www.vanillabp.io) Version 2. A Camunda 8 cluster tells nobody what it is doing
+unless it is asked to, so this adapter writes listeners into the models you deploy, serves the jobs
+those listeners produce, asks your application what a task or a case is about, and hands the result to
+the cockpit server.
 
 Everything which is the same whichever engine you run on belongs to the cockpit itself: the transports to
 the cockpit server, the `@UserTaskDetailsProvider` and `@WorkflowDetailsProvider` methods, the templates
@@ -24,7 +25,7 @@ adds what a user of the Camunda 8 half has to know:
    The one dependency per platform, which release line to pick, and what has to be there already.
 1. [Configuration](Configuration)<br>
    Every key the cockpit reads, and the version-1 key it replaces.
-1. [What the extension writes into your BPMN](#what-the-extension-writes-into-your-bpmn)<br>
+1. [What this adapter writes into your BPMN](#what-this-adapter-writes-into-your-bpmn)<br>
    The listeners it adds, where they sit and what each of them reports.
 1. [Migrating from Version 1](Migrating-from-version-1)<br>
    What changes for an application which ran the version-1 cockpit adapter, and why its first
@@ -44,7 +45,7 @@ which cannot be searched serves the cockpit nothing.
 
 ### Which release line
 
-This extension is published once per Camunda 8 minor, the same way the VanillaBP Camunda 8 adapter is,
+This adapter is published once per Camunda 8 minor, the same way the VanillaBP Camunda 8 adapter is,
 because the client a build was compiled against is the lowest cluster version that build accepts. Pick the
 line of the adapter you run and let [Renovate](https://docs.renovatebot.com/) keep it there:
 
@@ -59,7 +60,7 @@ The versions below are the snapshots of the current GA line; a release carries i
 
 ### Spring Boot
 
-One dependency; it pulls in the platform-neutral half of the cockpit extension:
+One dependency; it pulls in the platform-neutral half of the cockpit adapter:
 
 ```xml
 <dependency>
@@ -121,13 +122,13 @@ watched through workers of its own, subscribing to the job types that cluster's 
 adapter says which cluster a deployment belongs to, so nothing is worked out from the identifiers in a
 model, which two clusters may spell differently.
 
-## What the extension writes into your BPMN
+## What this adapter writes into your BPMN
 
 ### The listeners it adds
 
 Your BPMN files on disk are not touched. What is changed is the model on its way to the cluster, after
-VanillaBP's own adapter has wired it, so what the cluster stores carries three kinds of listener of this
-extension:
+VanillaBP's own adapter has wired it, so what the cluster stores carries three kinds of listener of the
+cockpit:
 
 | Where | Kind | Event types | Type |
 |---|---|---|---|
@@ -203,7 +204,7 @@ the outbox and dispatched again a moment later, until the exporter caught up or 
 
 ## Supported cluster versions
 
-A build of this extension is compiled against the Camunda client its release line pins, and Camunda
+A build of this adapter is compiled against the Camunda client its release line pins, and Camunda
 promises a client against clusters of its own version and newer. The client is therefore the lowest cluster
 version a line accepts. The lines and their clients are listed in the
 [README](https://github.com/vanillabp/businesscockpit-camunda8-adapter#release-lines) of the repository.

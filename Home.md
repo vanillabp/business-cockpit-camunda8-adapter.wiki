@@ -72,14 +72,9 @@ One dependency; it pulls in the platform-neutral half of the cockpit adapter:
 
 ### Quarkus
 
-Both halves are Quarkus extensions, so both are added explicitly:
+The same one dependency; it is a Quarkus extension and it brings the neutral half, which is one too:
 
 ```xml
-<dependency>
-  <groupId>io.vanillabp.businesscockpit</groupId>
-  <artifactId>extensions-commons-quarkus</artifactId>
-  <version>0.4.1-SNAPSHOT</version>
-</dependency>
 <dependency>
   <groupId>io.vanillabp.businesscockpit</groupId>
   <artifactId>businesscockpit-camunda8-adapter-quarkus</artifactId>

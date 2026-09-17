@@ -201,10 +201,10 @@ A process started by a call activity reports nothing of its own. It carries the 
 the workflow which called it, and that workflow is the business case; a user task inside it is reported as
 a task of that case.
 
-The business key of a case is the workflow aggregate's id. VanillaBP starts every workflow without a
-business id of its own, so that id is what a case is known by, and the answer is the same on every release
-line. Where `aggregateChanged` reports a case and the cluster holds a business id of its own, that one is
-read instead.
+The business key of a case is the id of your workflow aggregate, the value of its `@Id` attribute. To
+VanillaBP a business key is a business key only where it says exactly that, so a business id a cluster
+holds beside it is not read. Every report names the same value, whichever release line you run and
+whether it comes from a listener job or from `aggregateChanged`.
 
 Where neither a template nor a details provider produced a title, the cockpit shows the BPMN name of the
 user task, respectively of the process. A model which carries no name there is shown under the identifier

@@ -27,6 +27,9 @@ adds what a user of the Camunda 8 half has to know:
    Every key the cockpit reads, and the version-1 key it replaces.
 1. [What this adapter writes into your BPMN](#what-this-adapter-writes-into-your-bpmn)<br>
    The listeners it adds, where they sit and what each of them reports.
+1. [Which version of your model a report is about](#which-version-of-your-model-a-report-is-about)<br>
+   What Camunda 8 delivers as the version, and how the `version` attribute of a details provider
+   is matched against it.
 1. [Migrating from Version 1](Migrating-from-version-1)<br>
    What changes for an application which ran the version-1 cockpit adapter, and why its first
    deployment produces a new process version.
@@ -196,6 +199,40 @@ reported by the start-event listener anyway.
 The same lag is answered differently while a report is dispatched. There the entry is simply given back to
 the outbox and dispatched again a moment later, until the exporter caught up or the outbox gives up
 (`vanillabp.outbox.block-after-attempts`).
+
+## Which version of your model a report is about
+
+Every report this adapter writes names the version of the deployed BPMN process it is about. The cockpit
+picks the `@UserTaskDetailsProvider` or `@WorkflowDetailsProvider` method by that version, the same way
+`@WorkflowTask` is picked. What the two annotations accept is written down in
+[Reporting workflows and user tasks](https://github.com/vanillabp/business-cockpit/wiki/Reporting-workflows-and-user-tasks).
+What this engine reports is written down here.
+
+Camunda 8 counts versions upwards per BPMN process id. The first deployment of a model is version 1, and
+every deployment of bytes the cluster does not hold yet raises the number by one. That number is the only
+form of a version this engine hands out. A listener job carries it, and so does every record the cluster's
+searchable storage answers with. A range made of numbers is compared to it straight away, and the cluster
+is not asked anything for that:
+
+```java
+@UserTaskDetailsProvider(taskDefinition = "approve", version = "1-4")
+public UserTaskDetails approveTheWayTheOldModelMeantIt(...) { ... }
+
+@UserTaskDetailsProvider(taskDefinition = "approve", version = ">4")
+public UserTaskDetails approve(...) { ... }
+```
+
+A range may name a version tag instead, the `zeebe:versionTag` your model carries. Nothing this adapter
+reads carries a tag, so the tag has to be resolved before anything can be compared to it. The VanillaBP
+Camunda 8 adapter keeps a catalog of the deployed versions of each process and of the tag each version
+carries, and that catalog is what answers. A tag the cluster does not know matches nothing, and the
+cluster is asked about such a tag again at most once a minute.
+
+A report which comes from a listener job always names its version, because the job does. A report which
+comes from `aggregateChanged` or `getUserTask` can arrive without one, while the searchable storage has
+not written the process definition of that record yet. It is then served by a method which names no
+version, and a method which names one is passed over. Whether a version lies inside a range is not
+something VanillaBP guesses.
 
 ## Supported cluster versions
 

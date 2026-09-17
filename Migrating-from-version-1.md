@@ -95,6 +95,12 @@ says in the log when the cluster does not know the workflow yet, which happens w
 in the very transaction which started it. Nothing is missing then: the workflow's start is reported by the
 start-event listener anyway.
 
+The `version` attribute of `@UserTaskDetailsProvider` is read now. Version 1 documented it and never
+looked at it, so a method carrying it ran for every version of your model. It selects the method now, and
+`@WorkflowDetailsProvider` has the same attribute. A method which carries no version keeps running for
+every version, which is what an application upgrading from version 1 has. Which versions Camunda 8
+delivers, and what a range may name, is on the [home page](Home#which-version-of-your-model-a-report-is-about).
+
 Event ids are stable. An event carries the key of the listener job it came from, so the same cluster event
 reported twice is recognizable as one.
 

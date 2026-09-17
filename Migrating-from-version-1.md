@@ -80,14 +80,14 @@ after the upgrade means the models never reached the cluster.
 Nothing is lost when the cockpit server is down. Version 1 sent its reports after the transaction
 committed and forgot them when the send failed. A report is now an outbox entry written together with the
 work which caused it, retried until the server takes it. What you see of that is a report arriving later
-than it used to, and a burst of changes to one task arriving as one report carrying the current state.
+than it used to, and a burst of changes to one task arriving as one report - carrying the newest of them,
+and carrying what your case said at that moment rather than what it says when the server comes back.
 
-A listener job is completed after the report was written, not after it was sent. Version 1 ran the details
-provider inside the listener job, so a provider which threw raised an incident in the cluster and held the
-user task from appearing. The provider runs while the outbox entry is dispatched now: a failing provider
-costs a repetition of that entry, the workflow never notices, and no incident is raised. An incident is
-raised for something else - a report which cannot even be written - and that is what the listeners' zero
-retries are for.
+A listener job is completed after the report was written, not after it was sent. The details provider runs
+inside that job in both versions, so a provider which throws raises an incident and holds the user task
+from appearing, exactly as in version 1. What changed is what comes after: the finished report goes into
+an outbox entry, and sending it is the outbox's business, so a cockpit server which is down costs you
+nothing and a provider which is broken costs you an incident you can see.
 
 `aggregateChanged` does not wait for the cluster any more. Version 1 asked the cluster over and over,
 inside the caller's transaction, until `workflow-visibility-timeout` was used up. Version 2 asks once and
@@ -107,10 +107,9 @@ reported twice is recognizable as one.
 `BusinessCockpitService` is optional. Version 1 required the workflow service of a primary process to
 inject it whether it used it or not. It is injected only where it is used now.
 
-A `@TaskParam` parameter of a details provider receives `null`. A Camunda 8 listener job carries the
-workflow aggregate's id and nothing else, and the cockpit's report is built from what the cluster's
-searchable storage holds, which has no variables in it. Read what such a parameter needs from the workflow
-aggregate, which the details provider is given.
+A `@TaskParam` parameter of a details provider receives `null`. A Camunda 8 listener job is asked for the
+workflow aggregate's id and for no other variable, because every job of every workflow would then carry
+them. Read what such a parameter needs from the workflow aggregate, which the details provider is given.
 
 ## What is gone
 

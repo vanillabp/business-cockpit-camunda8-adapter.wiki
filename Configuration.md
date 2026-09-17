@@ -52,14 +52,10 @@ the cockpit's workers read it from the adapter's configuration themselves. Eithe
 which tuned its adapter tuned the cockpit's workers with it.
 
 There is one thing about your cluster the cockpit insists on, and the adapter insists on it too: it has to
-have secondary storage (`camunda.data.secondary-storage.type`). Everything the cockpit is told about a
-task or a workflow is read from there, so a cluster which cannot be searched serves the cockpit nothing.
-
-One key of the outbox is worth knowing here. A report of something which just happened is dispatched
-before the cluster made it searchable, and the adapter then hands the entry back to be dispatched a
-moment later. `vanillabp.outbox.block-after-attempts` bounds that waiting: with its default of fifty
-attempts a report survives a cluster which is a minute and a half behind, and is blocked afterwards
-rather than repeated forever.
+have secondary storage (`camunda.data.secondary-storage.type`). A report of an event is built from the
+listener job and needs nothing else, but `aggregateChanged` and `getUserTask` search that storage for the
+workflows and the tasks of a case, and on cluster 8.8 the adapter asks it which workflow a called process
+belongs to.
 
 ## Where the reports go
 
@@ -201,11 +197,11 @@ of 1.5 and 10 seconds. And every setting is read and validated while the applica
 when the first event arrives, so the log of the first boot is what you work from.
 
 `workflow-visibility-timeout` said how long version 1 would keep asking the cluster for a workflow it had
-just been told about, inside the transaction of the caller. Version 2 asks once: a report of something the
-cluster has not exported yet is handed back to the outbox and dispatched again later, and a change
-reported for a workflow the cluster does not know yet is not reported at all and says so in the log -
-which costs nothing, because such a workflow's own start is reported by this adapter's start-event
-listener. How long a report keeps coming back is `vanillabp.outbox.block-after-attempts`.
+just been told about, inside the transaction of the caller. Version 2 asks once: a change reported for a
+workflow the cluster does not know yet is not reported at all and says so in the log, which costs nothing,
+because such a workflow's own start is reported by this adapter's start-event listener. A report of an
+event never asks at all, so it never waits. On cluster 8.8 this key still bounds one wait, the one for the
+call hierarchy of a job, which is what says whether a workflow is a case of its own.
 
 What else changes for an application coming from version 1 is on
 [Migrating from Version 1](Migrating-from-version-1).

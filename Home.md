@@ -42,9 +42,10 @@ and sent afterwards, so nothing is lost when the cockpit server is down and noth
 workflow which was rolled back. An application whose aggregates live in more than one store is fine:
 each report goes into the store of the case it belongs to.
 
-Your cluster needs secondary storage, which the Camunda 8 adapter requires anyway. Everything the cockpit
-is told about a task or a workflow is read from that storage rather than from the engine, so a cluster
-which cannot be searched serves the cockpit nothing.
+Your cluster needs secondary storage, which the Camunda 8 adapter requires anyway. A report of an event
+is built from the listener job which carries it and needs nothing else, but `aggregateChanged` and
+`getUserTask` search that storage for the workflows and the tasks of a case, and on cluster 8.8 the
+adapter asks it which workflow a called process belongs to.
 
 ### Which release line
 
@@ -156,23 +157,35 @@ business case to report for it either.
 sequenceDiagram
     participant C as Camunda 8 cluster
     participant W as Cockpit worker
+    participant A as Your details provider
     participant O as Outbox
     participant D as Outbox dispatcher
-    participant A as Your details provider
     participant S as Cockpit server
     C->>W: listener job (the transition waits)
-    W->>O: one entry, own transaction
+    W->>A: enrich what the job says
+    A-->>W: details
+    W->>O: one entry, carrying the finished report
     W->>C: job completed
-    D->>C: what is this task now?
-    D->>A: enrich it
-    A-->>D: details, aggregate saved
     D->>S: report
 ```
 
-A worker does as little as it can, because the transition the job belongs to waits for it: it writes one
-entry and completes the job. Everything the cockpit shows is read afterwards, while that entry is
-dispatched, so a report carries the current state rather than the state at the moment of the event, and
-repeated changes of one task collapse into one report.
+The report is put together while the job is being served, and the entry carries it. So a report says
+what your case said at the moment of the event, and not what it says hours later when a cockpit server
+which was down comes back. Everything it needs is already there: the job names the assignee, the
+candidates and the two dates of the task, it names the version of the deployed process, and the BPMN
+names come from the model this adapter deployed itself. The cluster is not asked a second time.
+
+Your details provider runs there too, inside the listener job. The transition waits for it, so a provider
+which takes a second makes the user task appear a second later. And a provider which throws fails the job,
+which raises an incident, because the listener carries no retries. That is meant. A report is only read,
+but what is read has to be right, and a defect which repetitions hide is a defect nobody fixes.
+
+The way to the cockpit server is the other half, and it stays quiet. It runs over the outbox, so a cockpit
+server which is down for ten minutes costs you no incident.
+
+Waiting reports of one task still collapse into one. Where an entry of the same task is still waiting to
+be sent, the newer report takes its place, so a backlog becomes one report per task with the newest
+state rather than a flood of them.
 
 The `end` listener of a start event reports the workflow as created, the one at the process reports it as
 completed, and the three task listeners report a user task as created, cancelled and completed.
@@ -188,17 +201,33 @@ A process started by a call activity reports nothing of its own. It carries the 
 the workflow which called it, and that workflow is the business case; a user task inside it is reported as
 a task of that case.
 
+The business key of a case is the workflow aggregate's id. VanillaBP starts every workflow without a
+business id of its own, so that id is what a case is known by, and the answer is the same on every release
+line. Where `aggregateChanged` reports a case and the cluster holds a business id of its own, that one is
+read instead.
+
+Where neither a template nor a details provider produced a title, the cockpit shows the BPMN name of the
+user task, respectively of the process. A model which carries no name there is shown under the identifier
+you wrote. Both come out of the model this adapter deploys, so they say what your file says.
+
+A `@TaskParam` parameter of a details provider receives nothing on Camunda 8. A worker of this adapter
+asks the cluster for the workflow aggregate's id and for no other variable, because otherwise every
+listener job of every workflow would carry them.
+
 ### What it reads back
 
-`aggregateChanged` and `getUserTask` search the cluster's secondary storage for the workflows and the user
-tasks of one aggregate. That storage is written by an exporter which runs behind the engine, so a workflow
-started in the very transaction which reports the change is not searchable yet: nothing is reported for it,
-and a line in the log says so. Nothing is missing in that case, because the workflow's own start is
-reported by the start-event listener anyway.
+`aggregateChanged` and `getUserTask` ask a different question: what is true about this case now. They
+search the cluster's secondary storage for the workflows and the user tasks of one aggregate.
 
-The same lag is answered differently while a report is dispatched. There the entry is simply given back to
-the outbox and dispatched again a moment later, until the exporter caught up or the outbox gives up
-(`vanillabp.outbox.block-after-attempts`).
+That storage is written by an exporter which runs behind the engine, so a workflow started in the very
+transaction which reports the change is not searchable yet: nothing is reported for it, and a line in the
+log says so. Nothing is missing in that case, because the workflow's own start is reported by the
+start-event listener anyway. The same goes for a record the storage answers nothing about while the rest
+of a report is being read - the cockpit keeps what it stored before, and the log names both readings of
+that answer.
+
+This lag never touches a report of an event. Such a report is built from the job, and the job is there
+before the exporter is.
 
 ## Which version of your model a report is about
 

@@ -62,6 +62,12 @@ line of the adapter you run and let [Renovate](https://docs.renovatebot.com/) ke
 The versions below are the snapshots of the current GA line; a release carries its line, for example
 `0.9.0-8.9`.
 
+The 8.10 line is a preview, and so is the cluster it is built against. On `camunda/camunda:8.10.0-alpha5`
+no listener job of a Camunda user task reaches the worker it belongs to
+([camunda/camunda#58193](https://github.com/camunda/camunda/issues/58193)), so an application running
+that pair sees none of its user tasks in the cockpit, and VanillaBP does not learn of them either. Take
+the line if you want to watch a cancelled case arrive. Use the GA line for anything people depend on.
+
 ### Spring Boot
 
 One dependency; it pulls in the platform-neutral half of the cockpit adapter:
@@ -206,6 +212,19 @@ On line 8.8 and line 8.9 the case is the one thing which is never reported. Thei
 when an instance is terminated, and the `end` listener of a process does not run then either, so no
 completion arrives in its place. The user tasks still arrive as cancelled, so what a person sees is a case
 with an empty task list which nothing ever closes. `GAPS.md` in the repository says what would close it.
+
+A user task is also cancelled on its own, while the case it belongs to keeps running. An interrupting
+boundary event on the task is the everyday way that happens: the cluster ends the task, its `canceling`
+listener runs, and the cockpit hears that one task as cancelled. Nothing about the case is said at that
+moment, which is right, because the case is still open work. It walks on to wherever the boundary event
+leads, and it is reported when it gets there. The task is never reported as completed instead: the
+cluster runs the `canceling` listener or the `completing` one, and that choice is its answer to what
+happened.
+
+None of this differs per release line. The three task listeners are the same construct on 8.8, on 8.9
+and on 8.10, and the job of each names its event type with the same word, so a cancelled task reads the
+same everywhere. The release line decides what a cancelled case says. About a cancelled task it decides
+nothing.
 
 Two ways of ending a workflow are not cancellations on Camunda 8, whichever line you run. A terminate end
 event lets the `end` listener run and the instance reads as completed, so the case is reported as

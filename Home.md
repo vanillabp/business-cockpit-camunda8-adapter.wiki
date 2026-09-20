@@ -133,7 +133,7 @@ cockpit:
 |---|---|---|---|
 | every Camunda user task | `zeebe:taskListener` | `creating`, `canceling`, `completing` | `io.vanillabp.businesscockpit:<external form reference>` |
 | every start event of the process | `zeebe:executionListener` | `end` | `io.vanillabp.businesscockpit:<bpmn process id>` |
-| the process itself | `zeebe:executionListener` | `end` | `io.vanillabp.businesscockpit:<bpmn process id>` |
+| the process itself | `zeebe:executionListener` | `end`, and `cancel` from 8.10 on | `io.vanillabp.businesscockpit:<bpmn process id>` |
 
 All of them carry `retries="0"`. A report which cannot be written is a defect somebody has to look at, and
 an incident is how a cluster says so; completing the job anyway would let the workflow run on while the
@@ -143,6 +143,13 @@ The task listeners are byte-for-byte what Version 1 wrote, down to where they ar
 listeners already on the task. The listener at the start event is new, and it is the reason a Version 1
 application deploys a new process version once, which
 [Migrating from Version 1](Migrating-from-version-1) describes.
+
+The `cancel` listener is the second reason, and only a build of the 8.10 line writes it. Camunda 8 gained
+that event type with 8.10 and takes it on the process element alone, so a cluster of line 8.8 or 8.9 would
+refuse a model which carried it. Moving an application from the 8.9 build to the 8.10 build therefore
+changes the bytes of every process once more, and the next deployment stores a new process version for it.
+Workflows which were started before that deployment keep running on the version they began on, so a
+cancellation of theirs stays unreported.
 
 Under `use-prefix` name-clash avoidance the listener types carry the prefixed identifiers, exactly as the
 adapter's own job types do, and what the cockpit is told carries the plain ones your application wrote.
@@ -190,12 +197,19 @@ state rather than a flood of them.
 The `end` listener of a start event reports the workflow as created, the one at the process reports it as
 completed, and the three task listeners report a user task as created, cancelled and completed.
 
-Terminating an instance is the case Camunda 8 has no listener for before 8.10, and what the cockpit then
-hears is exactly this: the user tasks of that workflow arrive as cancelled, because their `canceling`
-listener does run, while nothing arrives about the workflow itself - no completion either, since the
-`end` listener of a process does not run when the instance is cancelled. So the cockpit keeps showing
-such a case as it last heard about it, with its task list emptied, until the `canceled` execution
-listener of 8.10 can be wired.
+Terminating an instance is reported by the `cancel` listener at the process, which the 8.10 line has. The
+user tasks of that workflow arrive as cancelled first, because their own `canceling` listener runs before
+the cluster gets to the process, and the case arrives as cancelled behind them. Neither report is derived
+from the other. Each thing says what happened to itself.
+
+On line 8.8 and line 8.9 the case is the one thing which is never reported. Their clusters hand out no job
+when an instance is terminated, and the `end` listener of a process does not run then either, so no
+completion arrives in its place. The user tasks still arrive as cancelled, so what a person sees is a case
+with an empty task list which nothing ever closes. `GAPS.md` in the repository says what would close it.
+
+Two ways of ending a workflow are not cancellations on Camunda 8, whichever line you run. A terminate end
+event lets the `end` listener run and the instance reads as completed, so the case is reported as
+completed. Deleting an instance creates no job at all and reports nothing.
 
 A process started by a call activity reports nothing of its own. It carries the same workflow aggregate as
 the workflow which called it, and that workflow is the business case; a user task inside it is reported as

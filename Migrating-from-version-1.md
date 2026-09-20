@@ -75,6 +75,13 @@ What that means:
 There is nothing to do about it beyond expecting it. A deployment which does NOT produce a new version
 after the upgrade means the models never reached the cluster.
 
+On the 8.10 line the process carries a second new listener, a `cancel` one, and that is what makes a
+cancelled case reach the cockpit. Camunda 8 gained the event type with 8.10, so a build of line 8.8 or 8.9
+does not write it. Everything above holds for it too: the bytes differ and the cluster stores a version for
+it, while workflows which are already running stay where they are. An application which upgrades straight
+to the 8.10 build pays for both differences in one deployment. One which moves from the 8.9 build to the
+8.10 build later pays for this one then.
+
 ## What the cockpit shows differently
 
 Nothing is lost when the cockpit server is down. Version 1 sent its reports after the transaction

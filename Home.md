@@ -27,6 +27,9 @@ adds what a user of the Camunda 8 half has to know:
    Every key the cockpit reads, and the version-1 key it replaces.
 1. [What this adapter writes into your BPMN](#what-this-adapter-writes-into-your-bpmn)<br>
    The listeners it adds, where they sit and what each of them reports.
+1. [When a report takes longer than its lock](#when-a-report-takes-longer-than-its-lock)<br>
+   What the cluster does with a report which outlives the lock of its listener job, and what a
+   lease costs a rolling upgrade.
 1. [Which version of your model a report is about](#which-version-of-your-model-a-report-is-about)<br>
    What Camunda 8 delivers as the version, and how the `version` attribute of a details provider
    is matched against it.
@@ -261,6 +264,55 @@ that answer.
 
 This lag never touches a report of an event. Such a report is built from the job, and the job is there
 before the exporter is.
+
+## When a report takes longer than its lock
+
+A listener job is locked for the worker which took it, and the report is built inside that lock.
+The lock is `job-timeout` of your Camunda 8 adapter, and your details provider runs in it. A
+provider which needs longer than the lock loses the job. The cluster then treats the job as
+abandoned and hands it out again, so the report is built a second time and two runs answer.
+
+Which answer the cluster keeps depends on your release line.
+
+From 8.10 on the cockpit's workers lease their activations, where your adapter is set to lease.
+Every activation carries a token then, and only the token handed out last is good for an answer.
+So the run which took the job over is the run which finishes it. The older run is refused, and a
+line in the log names its job and says another activation holds it. That refusal raises no
+incident and costs the job no retry.
+
+Before 8.10 there is no lease. Whichever answer arrives first is the one the cluster keeps, which
+is the answer of the older run, and nothing anywhere says so.
+
+A person sees one case either way. Both runs build the same report of the same event. Where the
+first report still waits in the outbox, the second takes its place. Where it went out already,
+the cockpit server is told twice and keeps the newer report, which it knows by the timestamp of
+the event.
+
+The key is `vanillabp.adapters.<id>.job-lease` of the
+[Camunda 8 adapter](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration), and the
+cockpit adds none of its own. One value answers for the adapter's workers and for the cockpit's.
+On a line which can lease you have to write `use` or `do-not-use`, and the boot stops until you
+do. On 8.8 and 8.9 the key is read and has no effect, so one configuration serves an application
+which moves between lines.
+
+### What a lease costs a rolling upgrade
+
+A lease is a ratchet, and it works per job type. Once a job of a type went to a worker which
+leases, a worker without a lease never sees that job again. No command takes the lease off it.
+
+Think about the window when you switch `job-lease` to `use`. A rolling restart runs the pods
+which already lease beside the pods which do not, and a job the leasing pods activated is out of
+reach for the others until the restart is through. Nothing is lost there, because the leasing
+pods keep serving those jobs, but the others sit idle on them.
+
+Going back is the expensive direction. An application which leased and then moves to a build
+without a lease leaves every job it leased standing, and no worker of the new build reaches them.
+A listener job holds the transition it belongs to, so those workflows stop where they are.
+
+Look hardest at one cluster serving two applications. The cockpit's job types are built from the
+identifiers the cluster knows and not from your adapter id, so two applications which deployed
+the same models under the same prefix and the same tenant subscribe to the same types. If one of
+them leases and the other does not, the second one starves. Give both the same answer.
 
 ## Which version of your model a report is about
 

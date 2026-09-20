@@ -51,6 +51,11 @@ environment variable can still overrule them there. `stream-timeout` has no such
 the cockpit's workers read it from the adapter's configuration themselves. Either way, an application
 which tuned its adapter tuned the cockpit's workers with it.
 
+`job-lease` decides for the cockpit's workers too. They lease their activations where the adapter leases
+its own, and they add no switch beside it, because two components leasing one job type with different
+answers starve each other. What that buys, and what it costs a rolling upgrade, is
+[When a report takes longer than its lock](Home#when-a-report-takes-longer-than-its-lock).
+
 There is one thing about your cluster the cockpit insists on, and the adapter insists on it too: it has to
 have secondary storage (`camunda.data.secondary-storage.type`). A report of an event is built from the
 listener job and needs nothing else, but `aggregateChanged` and `getUserTask` search that storage for the

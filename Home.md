@@ -277,22 +277,23 @@ The lock is `job-timeout` of your Camunda 8 adapter, and your details provider r
 provider which needs longer than the lock loses the job. The cluster then treats the job as
 abandoned and hands it out again, so the report is built a second time and two runs answer.
 
-That second run needs a worker which can activate the job while the first run still holds it, and
-that worker has to subscribe to the same job type. Usually it is a second pod of your application.
-It can also be a second adapter id in the same application, where the name mode `use-prefix` or
-`none` leaves both ids on one job type. And it can be an extension which opens listener workers of
-its own on the same cluster, which is what the cockpit does.
+The second run needs no second pod. The cluster hands an expired job out again about a second
+after the lock ran out, and the Camunda client asks for jobs while a handler of its own is still
+working. So the worker which lost the job is the one which gets it back. We measured that on
+cluster and client 8.9.19, with one pod, one worker, a lock of 30 seconds and a details provider
+which held its job for 45 seconds. One slow provider is enough, so any application on a current
+8.8 or 8.9 line can run into this.
 
-The cluster hands an expired job out again about a second after the lock ran out, for a listener
-job like for any other job. The one worker which is not offered it is the worker whose own handler
-still holds it. So an application which runs as a single pod with one worker starts no second run
-beside the slow one. The job waits for the handler holding it, and that worker gets it the moment
-the handler returns.
+Other workers on the same job type are offered the job in the same moment. Usually that is a second
+pod of your application. It can also be a second adapter id in the same application, where the name
+mode `use-prefix` or `none` leaves both ids on one job type. And it can be an extension which opens
+listener workers of its own on the same cluster, which is what the cockpit does. None of them has
+to be there for a second run. They only make one more likely.
 
-Do not build on that last part. It comes from the job worker of the Camunda client, which schedules
-its next poll from the end of the handler. Camunda changed that in 8.8.37 and in 8.9.18, and the old
-behaviour is still in the 8.10 preview line, which is where we measured it. Plan for two runs and
-let the lease say which answer counts.
+The 8.10 preview line behaves the other way round. Its client stops asking for jobs while its
+handler holds one, so a single pod with one worker starts no second run there. Do not build on
+that. It is the older form of the client, Camunda repaired it in 8.8.37 and in 8.9.18, and the
+repaired form is what this adapter is built against.
 
 Which answer the cluster keeps depends on your release line.
 
@@ -302,8 +303,14 @@ So the run which took the job over is the run which finishes it. The older run i
 line in the log names its job and says another activation holds it. That refusal raises no
 incident and costs the job no retry.
 
-Before 8.10 there is no lease. Whichever answer arrives first is the one the cluster keeps, which
-is the answer of the older run, and nothing anywhere says so.
+Whether a lease also settles a worker which races against itself is not measured. No release
+carries both halves today: the lines which race have no lease, and the line which leases has the
+client which stays quiet.
+
+Before 8.10 there is no lease, and the job is gone as soon as one run has answered. The cluster
+keeps the answer which arrives first, whichever run sent it. The other run is refused with an HTTP
+404 saying no such job was found, and a job which was finished long ago answers in exactly that
+way. So no log tells you that two runs built the same report.
 
 A person sees one case either way. Both runs build the same report of the same event. Where the
 first report still waits in the outbox, the second takes its place. Where it went out already,

@@ -318,7 +318,7 @@ the cockpit server is told twice and keeps the newer report, which it knows by t
 the event.
 
 The key is `vanillabp.adapters.<id>.job-lease` of the
-[Camunda 8 adapter](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration), and the
+[Camunda 8 adapter](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#a-job-somebody-else-holds), and the
 cockpit adds none of its own. One value answers for the adapter's workers and for the cockpit's.
 On a line which can lease you have to write `use` or `do-not-use`, and the boot stops until you
 do. On 8.8 and 8.9 the key is read and has no effect, so one configuration serves an application

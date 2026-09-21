@@ -229,9 +229,14 @@ and on 8.10, and the job of each names its event type with the same word, so a c
 same everywhere. The release line decides what a cancelled case says. About a cancelled task it decides
 nothing.
 
-Two ways of ending a workflow are not cancellations on Camunda 8, whichever line you run. A terminate end
-event lets the `end` listener run and the instance reads as completed, so the case is reported as
-completed. Deleting an instance creates no job at all and reports nothing.
+Two ways of ending a workflow look like a cancellation and are not one, whichever line you run. A
+terminate end event lets the `end` listener run and the instance reads as completed, so the case is
+reported as completed. An interrupting event subprocess ends the instance the same way, and the cockpit
+reports it as completed too. Nothing ended either of them from the outside. The model cleared the other
+tokens away and ran the process to its end, and an instance which runs to its end is a completed one.
+Camunda 7 answers the same, so moving an application to the other engine does not change what the
+cockpit shows. Deleting an instance is no cancellation either, and it creates no job at all and reports
+nothing.
 
 A process started by a call activity reports nothing of its own. It carries the same workflow aggregate as
 the workflow which called it, and that workflow is the business case; a user task inside it is reported as

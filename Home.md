@@ -28,8 +28,8 @@ adds what a user of the Camunda 8 half has to know:
 1. [What this adapter writes into your BPMN](#what-this-adapter-writes-into-your-bpmn)<br>
    The listeners it adds, where they sit and what each of them reports.
 1. [When a report takes longer than its lock](#when-a-report-takes-longer-than-its-lock)<br>
-   What the cluster does with a report which outlives the lock of its listener job, and what a
-   lease costs a rolling upgrade.
+   What the cluster does with a report which outlives the lock of its listener job, what a
+   lease costs a rolling upgrade, and what a details provider which never returns takes with it.
 1. [Which version of your model a report is about](#which-version-of-your-model-a-report-is-about)<br>
    What Camunda 8 delivers as the version, and how the `version` attribute of a details provider
    is matched against it.
@@ -342,6 +342,36 @@ Look hardest at one cluster serving two applications. The cockpit's job types ar
 identifiers the cluster knows and not from your adapter id, so two applications which deployed
 the same models under the same prefix and the same tenant subscribe to the same types. If one of
 them leases and the other does not, the second one starves. Give both the same answer.
+
+### A details provider which never returns
+
+A provider which needs longer than the lock loses its job. A provider which never returns keeps
+it, and keeps the slot it runs in. The usual reason is a remote call inside the provider with no
+time limit of its own.
+
+The report of this extension is built inside the job handler, so the method which hangs is your
+`@UserTaskDetailsProvider` or `@WorkflowDetailsProvider`. What that costs is what it costs your
+adapter, and the Camunda 8 adapter writes it down under
+[a handler which never returns](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#a-handler-which-never-returns):
+the slot never comes back, the worker stays healthy while another slot is free, the case keeps the
+lock it was handed out with, and when `job-timeout` passes the cluster hands the job out again
+while the first run is still in your provider. The gauges named there are what shows it, because
+no log line does.
+
+Two things are ours to add.
+
+The first is the preview line. Up to `8.10.0-alpha5` the Camunda client plans its next poll only
+when no job of that worker is still in a handler, so such a worker stops asking for work at all. A
+worker of this extension is one listener type of one workflow module, so one hanging provider takes
+every report of that type with it and not only the case it sits in. Camunda repaired that in
+`8.8.37` and in `8.9.18`, the two GA lines this adapter is built against, and has not carried the
+fix into 8.10 up to `8.10.0-alpha5`.
+
+The second is that this extension puts no time limit around your provider. A report which cannot be
+built costs an incident on the transition, which is the answer a provider that fails already gets.
+A limit chosen here would turn a slow answer into that same incident at a moment we picked. The
+moment is yours, because you know the call your provider makes and what giving up on it costs. So
+give that call a limit of its own, inside your provider.
 
 ## Which version of your model a report is about
 

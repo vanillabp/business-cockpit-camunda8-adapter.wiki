@@ -367,11 +367,13 @@ every report of that type with it and not only the case it sits in. Camunda repa
 `8.8.37` and in `8.9.18`, the two GA lines this adapter is built against, and has not carried the
 fix into 8.10 up to `8.10.0-alpha5`.
 
-The second is that this extension puts no time limit around your provider. A report which cannot be
-built costs an incident on the transition, which is the answer a provider that fails already gets.
-A limit chosen here would turn a slow answer into that same incident at a moment we picked. The
-moment is yours, because you know the call your provider makes and what giving up on it costs. So
-give that call a limit of its own, inside your provider.
+The second is what a limit would mean here. Your provider runs in a job handler, the same way a
+`@WorkflowTask` method of a service task runs in one, and nobody puts a limit around it: not your
+adapter, and not this extension. A report which cannot be built costs an incident on the
+transition, which is what a provider that throws already gets, so a limit chosen for you would
+turn a slow answer into that incident at a moment nobody picked. The moment is yours, because you
+know the call your provider makes and what giving up on it costs. So give that call a limit of its
+own, inside your provider.
 
 ## Which version of your model a report is about
 

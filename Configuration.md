@@ -8,7 +8,8 @@ and what changed against version 1.
 1. [Where the reports go](#where-the-reports-go)<br>
    The cockpit server's address, or the Kafka brokers, and the templates.
 1. [What a workflow module tells the cockpit](#what-a-workflow-module-tells-the-cockpit)<br>
-   Where the module answers, how its forms are served and in which languages it reports.
+   Where the module answers, how its forms are served, in which languages it reports and who
+   names the initiator of its reports.
 1. [What changed against version 1](#what-changed-against-version-1)<br>
    The keys which are gone, the keys which are new, and the two settings which behave differently.
 
@@ -26,6 +27,8 @@ vanillabp.workflow-modules.<moduleId>.workflows.<process>.user-tasks.<task>.cock
 The most specific value wins per key: what a user task says beats what its workflow says, and what a
 workflow says beats what its workflow module says. What holds for the whole application, which is the
 transport, the templates and the two switches, is written once at the top and exists nowhere else.
+`initiator-source` is the one key of the top which a workflow module and a single workflow may still
+answer for themselves.
 
 VanillaBP reads nothing below `vanillabp.cockpit`, so the cockpit binds that part of the tree itself on
 both platforms. On Quarkus that binding is also what lets the application start, because a key below
@@ -112,12 +115,21 @@ These stand below `vanillabp.workflow-modules.<moduleId>.cockpit`, because that 
 | `bpmn-description-language` | The language the names in the BPMN files are written in; mandatory without templates |
 | `group-hierarchy.<group>` | Which groups a group stands for, written as a list |
 | `template-path` | The segment this module contributes to the template lookup path |
+| `initiator-source` | Who names the user who caused a report: `by-application` or `system`. No default |
 
 A gap is reported at startup, and every gap of the application is reported in one boot, each line naming
 the key which fixes it. A workflow module which writes none of these keys reports nothing to the cockpit,
 and the log says so while the application starts.
 
-Three of these mean something for a single workflow as well, and one of them for a single user task.
+`initiator-source` is the one key here which has no default. A module which reports to the cockpit and
+answers it at no level ends the boot. Write `by-application` where a `@WorkflowDetailsProvider` or
+`@UserTaskDetailsProvider` method of yours sets the initiator from what the workflow aggregate knows
+about the user, and `system` where the module knows no action a user causes. Camunda 8 cannot answer
+it for you: a listener job does not carry the user who started an instance and the searchable storage
+does not hold them either, so this adapter prefills nothing here. An application which answers the
+same way for all of its modules writes it once at `vanillabp.cockpit.initiator-source`.
+
+Four of these mean something for a single workflow as well, and one of them for a single user task.
 Both levels have a `cockpit` section of their own, and the most specific value wins per key:
 
 ```yaml
@@ -125,6 +137,7 @@ vanillabp:
   workflow-modules:
     taxi-ride:
       cockpit:
+        initiator-source: by-application
         i18n-languages:
           - en
           - de
@@ -150,9 +163,11 @@ vanillabp:
 | `workflows.<process>.cockpit.bpmn-description-language` | The language this workflow's BPMN names are written in |
 | `workflows.<process>.cockpit.template-path` | The segment this workflow contributes to the template lookup path |
 | `workflows.<process>.user-tasks.<task>.cockpit.template-path` | The segment this user task contributes |
+| `workflows.<process>.cockpit.initiator-source` | Who names the initiator of this one workflow's reports |
 
 The module still says `i18n-languages` and `bpmn-description-language` itself; a workflow which
-disagrees overrules it for its own reports.
+disagrees overrules it for its own reports. `initiator-source` works the same way, so a module whose
+cases are started by users can still say `system` for the one workflow a nightly job starts.
 
 ## What changed against version 1
 

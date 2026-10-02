@@ -28,7 +28,14 @@ This one plugs into the VanillaBP core and depends on nothing of the sort.
 
 ## The configuration
 
-Your configuration stays where it is. The keys are the ones version 1 read, in the places version 1
+One key is new, and adding it is the one thing this upgrade asks of your configuration:
+`initiator-source`. Version 1 left the initiator of a report empty where nothing filled it, and
+version 2 has the application say which of the two ways it goes. Write `by-application` where your
+details providers set the initiator, and `system` where the module knows no action a user causes.
+Write it before the first start, because a module which reports to the cockpit and answers this
+nowhere does not start.
+
+The rest stays where it is. The keys are the ones version 1 read, in the places version 1
 read them: `vanillabp.cockpit` for the whole application, `vanillabp.workflow-modules.<id>.cockpit`
 for a workflow module, and `vanillabp.workflow-modules.<id>.workflows.<process>.cockpit` with its
 `user-tasks.<task>.cockpit` for the two levels below it. A list stays a list and the group hierarchy

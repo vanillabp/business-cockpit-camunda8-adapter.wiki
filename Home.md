@@ -114,10 +114,19 @@ vanillabp:
           - en
           - de
         bpmn-description-language: en
+        initiator-source: by-application
 ```
 
 Every key is described on the [Configuration](Configuration) page, and a gap in this section ends the boot
 with a message naming the key which fills it.
+
+`initiator-source` has no default, and a reporting module without it does not start. Write
+`by-application` where your details providers set the initiator themselves, which is the usual case,
+and `system` where this module knows no action a user causes. Camunda 8 cannot answer it for you: a
+listener job does not carry the user who started an instance, and the searchable storage does not hold
+them either. Nobody can work out later who caused a case, so a case which ran without an initiator
+stays without one. [Configuration](Configuration#what-a-workflow-module-tells-the-cockpit) says where
+else the key may stand.
 
 Nothing is configured per adapter id. The Camunda 8 half reads what it needs about a cluster out of
 `vanillabp.adapters.<id>.*`, which the Camunda 8 adapter already owns, and adds no key of its own. Two

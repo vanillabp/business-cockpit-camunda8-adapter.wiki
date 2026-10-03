@@ -47,7 +47,7 @@ each report goes into the store of the case it belongs to.
 
 Your cluster needs secondary storage, which the Camunda 8 adapter requires anyway. A report of an event
 is built from the listener job which carries it and needs nothing else, but `aggregateChanged` and
-`getUserTask` search that storage for the workflows and the tasks of a case, and on cluster 8.8 the
+`getUserTask` read that storage for the workflows and the tasks of a case, and on cluster 8.8 the
 adapter asks it which workflow a called process belongs to.
 
 ### Which release line
@@ -267,14 +267,29 @@ listener job of every workflow would carry them.
 ### What it reads back
 
 `aggregateChanged` and `getUserTask` ask a different question: what is true about this case now. They
-search the cluster's secondary storage for the workflows and the user tasks of one aggregate.
+read the cluster's secondary storage. That storage is written by an exporter which runs behind the
+engine, so it may not hold a workflow or a task which started a moment ago.
 
-That storage is written by an exporter which runs behind the engine, so a workflow started in the very
-transaction which reports the change is not searchable yet: nothing is reported for it, and a line in the
-log says so. Nothing is missing in that case, because the workflow's own start is reported by the
-start-event listener anyway. The same goes for a record the storage answers nothing about while the rest
-of a report is being read - the cockpit keeps what it stored before, and the log names both readings of
-that answer.
+For the workflow of a case, VanillaBP is asked first. When VanillaBP starts a workflow it writes down
+the key Camunda 8 gave it, and `aggregateChanged(aggregate)` takes that key instead of searching. So a
+change you report right after the start reaches the cockpit, from the first service task of the
+workflow for example, even while the exporter is still behind. Such a report carries no process version,
+because only the secondary storage says which version a workflow runs on. A details provider which names
+no version serves it, see [Which version of your model a report is about](#which-version-of-your-model-a-report-is-about)
+below.
+
+VanillaBP keeps that key for `vanillabp.delivery.workflow-start-retention`, 30 days from the start by
+default. Where it has no key, the storage is searched for the workflows of the aggregate. That happens
+for a workflow started by an older VanillaBP version, for one whose key is older than the retention,
+and for any other workflow VanillaBP holds no key of.
+
+The user tasks of a case are always searched in the storage, because a task the exporter has not
+written yet cannot be found by any key VanillaBP holds. A search which finds nothing reports nothing,
+and a line in the log says so. A task's own creation is reported by its listener anyway. The same goes
+for a record the storage answers nothing about while the rest of a report is being read: the cockpit
+keeps what it stored before, and the log names both readings of that answer.
+
+None of this differs per release line.
 
 This lag never touches a report of an event. Such a report is built from the job, and the job is there
 before the exporter is.

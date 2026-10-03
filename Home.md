@@ -271,17 +271,18 @@ read the cluster's secondary storage. That storage is written by an exporter whi
 engine, so it may not hold a workflow or a task which started a moment ago.
 
 For the workflow of a case, VanillaBP is asked first. When VanillaBP starts a workflow it writes down
-the key Camunda 8 gave it, and `aggregateChanged(aggregate)` takes that key instead of searching. So a
-change you report right after the start reaches the cockpit, from the first service task of the
-workflow for example, even while the exporter is still behind. Such a report carries no process version,
-because only the secondary storage says which version a workflow runs on. A details provider which names
-no version serves it, see [Which version of your model a report is about](#which-version-of-your-model-a-report-is-about)
-below.
+the key Camunda 8 gave it, and `aggregateChanged(aggregate)` reads that one workflow by its key instead
+of searching for it. The storage still has to hold the workflow, because only the storage says which
+version a workflow runs on, and the version picks your details provider. So a change you report while
+the exporter is still behind, from the first service task of the workflow for example, is not reported.
+The cockpit keeps what it showed, and the log says that the storage has not written the workflow yet.
+A change you report once the storage holds the workflow reaches the cockpit. The start itself is
+reported by the start-event listener anyway, with the values the case had then.
 
 VanillaBP keeps that key for `vanillabp.delivery.workflow-start-retention`, 30 days from the start by
-default. Where it has no key, the storage is searched for the workflows of the aggregate. That happens
-for a workflow started by an older VanillaBP version, for one whose key is older than the retention,
-and for any other workflow VanillaBP holds no key of.
+default. Where it has no key, the storage is searched for the workflows of the aggregate instead. That
+happens for a workflow started by an older VanillaBP version, for one whose key is older than the
+retention, and for any other workflow VanillaBP holds no key of.
 
 The user tasks of a case are always searched in the storage, because a task the exporter has not
 written yet cannot be found by any key VanillaBP holds. A search which finds nothing reports nothing,

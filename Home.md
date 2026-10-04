@@ -271,13 +271,19 @@ read the cluster's secondary storage. That storage is written by an exporter whi
 engine, so it may not hold a workflow or a task which started a moment ago.
 
 For the workflow of a case, VanillaBP is asked first. When VanillaBP starts a workflow it writes down
-the key Camunda 8 gave it, and `aggregateChanged(aggregate)` reads that one workflow by its key instead
-of searching for it. The storage still has to hold the workflow, because only the storage says which
-version a workflow runs on, and the version picks your details provider. So a change you report while
-the exporter is still behind, from the first service task of the workflow for example, is not reported.
-The cockpit keeps what it showed, and the log says that the storage has not written the workflow yet.
-A change you report once the storage holds the workflow reaches the cockpit. The start itself is
-reported by the start-event listener anyway, with the values the case had then.
+the key Camunda 8 gave it, and the version the workflow runs on as soon as Camunda 8 names it. With
+both, `aggregateChanged(aggregate)` reports the change at once and asks the cluster nothing for it. So
+a change you report from the first service task of the workflow reaches the cockpit, even while the
+exporter is still behind.
+
+The version matters because it picks your details provider. Where VanillaBP has the key and no version
+yet, the workflow is read from the storage by its key, and the storage names the version. If the
+storage has not written the workflow yet either, the change is not reported. The cockpit keeps what it
+showed, and the log says why. A change you report a moment later reaches the cockpit. The start itself
+is reported by the start-event listener anyway, with the values the case had then.
+
+The same note serves a change you report after the workflow ended. The cockpit gets it as an update of
+the ended case, and nothing is sent to the cluster.
 
 VanillaBP keeps that key for `vanillabp.delivery.workflow-start-retention`, 30 days from the start by
 default. Where it has no key, the storage is searched for the workflows of the aggregate instead. That

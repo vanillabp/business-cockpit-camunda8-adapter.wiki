@@ -43,7 +43,7 @@ application itself writes.
 The Camunda 8 half of the cockpit adds no key of its own. What it has to know about a cluster is where
 that cluster is, which tenant a workflow module is deployed under, how long a listener job stays locked
 for its worker and how that worker polls; it reads all of that from `vanillabp.adapters.<id>.*`, which
-the [VanillaBP Camunda 8 adapter](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration) owns.
+the [VanillaBP Camunda 8 adapter](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration) owns.
 Configure the cluster there, and the cockpit follows.
 
 The lock of its workers is `job-timeout`, asked at the workflow module respectively at the adapter,

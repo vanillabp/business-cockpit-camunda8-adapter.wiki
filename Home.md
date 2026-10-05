@@ -3,7 +3,7 @@
 This adapter is what lets the [VanillaBP Business Cockpit](https://github.com/vanillabp/business-cockpit)
 show the user tasks and the business cases of an application whose workflows run on
 [Camunda 8](https://camunda.com/platform/). It is a cockpit adapter, not a BPMS adapter: the cluster
-belongs to the [VanillaBP Camunda 8 adapter](https://github.com/vanillabp/camunda8-adapter), and what
+belongs to the [VanillaBP Camunda 8 adapter](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter), and what
 this artifact adds is a pair of ears. It runs inside an application on
 [VanillaBP](https://www.vanillabp.io) Version 2. A Camunda 8 cluster tells nobody what it is doing
 unless it is asked to, so this adapter writes listeners into the models you deploy, serves the jobs
@@ -349,7 +349,7 @@ the cockpit server is told twice and keeps the newer report, which it knows by t
 the event.
 
 The key is `vanillabp.adapters.<id>.job-lease` of the
-[Camunda 8 adapter](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#a-job-somebody-else-holds), and the
+[Camunda 8 adapter](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#a-job-somebody-else-holds), and the
 cockpit adds none of its own. One value answers for the adapter's workers and for the cockpit's.
 On a line which can lease you have to write `use` or `do-not-use`, and the boot stops until you
 do. On 8.8 and 8.9 the key is read and has no effect, so one configuration serves an application
@@ -383,7 +383,7 @@ time limit of its own.
 The report of this extension is built inside the job handler, so the method which hangs is your
 `@UserTaskDetailsProvider` or `@WorkflowDetailsProvider`. What that costs is what it costs your
 adapter, and the Camunda 8 adapter writes it down under
-[a handler which never returns](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#a-handler-which-never-returns):
+[a handler which never returns](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#a-handler-which-never-returns):
 the slot never comes back, the worker stays healthy while another slot is free, the case keeps the
 lock it was handed out with, and when `job-timeout` passes the cluster hands the job out again
 while the first run is still in your provider. The gauges named there are what shows it, because

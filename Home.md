@@ -273,9 +273,8 @@ behind the engine, so it may not hold a workflow or a task which started a momen
 
 #### A change you report does not wait
 
-`aggregateChanged` runs in your transaction, so it does not read the storage there. It waits only in
-the one case named under [`getUserTask` answers right away](#getusertask-answers-right-away): more than
-one adapter, and no note of the start.
+`aggregateChanged` runs in your transaction, so it does not read the storage there, and it never waits
+for the cluster.
 
 For the workflow of a case, VanillaBP is asked first. When VanillaBP starts a workflow it writes down
 the key Camunda 8 gave it, and the version the workflow runs on as soon as Camunda 8 names it. With
@@ -302,6 +301,13 @@ default. Where it has no key, the storage is searched for the workflows of the a
 happens for a workflow started by an older VanillaBP version, for one whose key is older than the
 retention, and for any other workflow VanillaBP holds no key of.
 
+An application with more than one adapter needs to know which cluster holds the case. The cockpit takes
+the adapter from the note of the start, or from the open tasks as VanillaBP delivered them. Where none of
+them names it, the entry goes into the outbox without an adapter. VanillaBP elects the adapter when the
+entry is sent, which may wait a few seconds for the cluster, but not in your transaction. Then the report
+is built as above. Where no adapter knows the case yet, the entry is sent again a little later, for up to
+ten minutes like any other.
+
 #### `getUserTask` answers right away
 
 `getUserTask` is a question your code waits for, so its answer cannot be sent later. It reads the task
@@ -313,7 +319,8 @@ To know which cluster to ask, the cockpit takes the adapter from the note of the
 adapter your application has, or from the open task you asked about, as VanillaBP delivered it. Only
 when none of them names the adapter does it ask VanillaBP to elect one. That election may wait a few
 seconds for the cluster, inside your transaction. It happens only in an application with more than one
-adapter, for a workflow VanillaBP holds no note of.
+adapter, for a workflow VanillaBP holds no note of. A question may wait like this. A change you report
+never does, see [above](#a-change-you-report-does-not-wait).
 
 None of this differs per release line.
 

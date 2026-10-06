@@ -217,9 +217,9 @@ of 1.5 and 10 seconds. And every setting is read and validated while the applica
 when the first event arrives, so the log of the first boot is what you work from.
 
 `workflow-visibility-timeout` said how long version 1 would keep asking the cluster for a workflow it had
-just been told about, inside the transaction of the caller. Version 2 asks once: a change reported for a
-workflow the cluster does not know yet is not reported at all and says so in the log, which costs nothing,
-because such a workflow's own start is reported by this adapter's start-event listener. A report of an
+just been told about, inside the transaction of the caller. Version 2 does not ask in the caller's
+transaction. A change reported for a workflow the cluster does not know yet is built when the outbox sends
+it, and it is sent again a little later while the cluster still does not know the workflow. A report of an
 event never asks at all, so it never waits. On cluster 8.8 this key still bounds one wait, the one for the
 call hierarchy of a job, which is what says whether a workflow is a case of its own.
 

@@ -104,10 +104,11 @@ an outbox entry, and sending it is the outbox's business, so a cockpit server wh
 nothing and a provider which is broken costs you an incident you can see.
 
 `aggregateChanged` does not wait for the cluster any more. Version 1 asked the cluster over and over,
-inside the caller's transaction, until `workflow-visibility-timeout` was used up. Version 2 asks once and
-says in the log when the cluster does not know the workflow yet, which happens when the change is reported
-in the very transaction which started it. Nothing is missing then: the workflow's start is reported by the
-start-event listener anyway.
+inside the caller's transaction, until `workflow-visibility-timeout` was used up. Version 2 does not read
+the cluster in the caller's transaction at all. Where it cannot build the report from what VanillaBP wrote
+down, it builds it when the outbox sends the entry, and it tries again there while the cluster does not
+know the workflow or the task yet. `getUserTask` still answers right away, so shortly after a start its
+answer can be empty. The [home page](Home#what-it-reads-back) has the details.
 
 The `version` attribute of `@UserTaskDetailsProvider` is read now. Version 1 documented it and never
 looked at it, so a method carrying it ran for every version of your model. It selects the method now, and

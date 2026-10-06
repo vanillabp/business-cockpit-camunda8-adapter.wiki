@@ -26,7 +26,8 @@ adds what a user of the Camunda 8 half has to know:
 1. [Configuration](Configuration)<br>
    Every key the cockpit reads, and the version-1 key it replaces.
 1. [What this adapter writes into your BPMN](#what-this-adapter-writes-into-your-bpmn)<br>
-   The listeners it adds, where they sit and what each of them reports.
+   The listeners it adds, where they sit and what each of them reports, and what
+   `aggregateChanged` and `getUserTask` read back from the cluster.
 1. [When a report takes longer than its lock](#when-a-report-takes-longer-than-its-lock)<br>
    What the cluster does with a report which outlives the lock of its listener job, what a
    lease costs a rolling upgrade, and what a details provider which never returns takes with it.
@@ -266,35 +267,53 @@ listener job of every workflow would carry them.
 
 ### What it reads back
 
-`aggregateChanged` and `getUserTask` ask a different question: what is true about this case now. They
-read the cluster's secondary storage. That storage is written by an exporter which runs behind the
-engine, so it may not hold a workflow or a task which started a moment ago.
+`aggregateChanged` and `getUserTask` ask a different question: what is true about this case now. The
+answer comes from the cluster's secondary storage. That storage is written by an exporter which runs
+behind the engine, so it may not hold a workflow or a task which started a moment ago.
+
+#### A change you report does not wait
+
+`aggregateChanged` runs in your transaction, so it does not read the storage there. It waits only in
+the one case named under [`getUserTask` answers right away](#getusertask-answers-right-away): more than
+one adapter, and no note of the start.
 
 For the workflow of a case, VanillaBP is asked first. When VanillaBP starts a workflow it writes down
 the key Camunda 8 gave it, and the version the workflow runs on as soon as Camunda 8 names it. With
-both, `aggregateChanged(aggregate)` reports the change at once and asks the cluster nothing for it. So
-a change you report from the first service task of the workflow reaches the cockpit, even while the
-exporter is still behind.
+both, `aggregateChanged(aggregate)` reports the change at once. So a change you report from the first
+service task of the workflow reaches the cockpit, even while the exporter is still behind. The version
+matters because it picks your details provider.
 
-The version matters because it picks your details provider. Where VanillaBP has the key and no version
-yet, the workflow is read from the storage by its key, and the storage names the version. If the
-storage has not written the workflow yet either, the change is not reported. The cockpit keeps what it
-showed, and the log says why. A change you report a moment later reaches the cockpit. The start itself
-is reported by the start-event listener anyway, with the values the case had then.
+Without both, the change goes into the outbox without its report. The report is built when the outbox
+sends the entry, in a transaction of its own. Then the workflow is read from the storage, by its key
+where VanillaBP has one, and your details provider runs there. The same holds for every changed user
+task, `aggregateChanged(aggregate, userTaskIds)`: VanillaBP names the task from what it wrote down when
+it delivered it, and the task is read by its key when the entry is sent.
+
+Where the storage does not know the workflow or the task yet, the entry is sent again a little later.
+This goes on for up to ten minutes. After that the entry is blocked and waits for an operator, and the
+log says why. A change you report in the very transaction which started the workflow is therefore
+reported too, once the exporter caught up.
 
 The same note serves a change you report after the workflow ended. The cockpit gets it as an update of
 the ended case, and nothing is sent to the cluster.
 
-VanillaBP keeps that key for `vanillabp.delivery.workflow-start-retention`, 30 days from the start by
+VanillaBP keeps that note for `vanillabp.delivery.workflow-start-retention`, 30 days from the start by
 default. Where it has no key, the storage is searched for the workflows of the aggregate instead. That
 happens for a workflow started by an older VanillaBP version, for one whose key is older than the
 retention, and for any other workflow VanillaBP holds no key of.
 
-The user tasks of a case are always searched in the storage, because a task the exporter has not
-written yet cannot be found by any key VanillaBP holds. A search which finds nothing reports nothing,
-and a line in the log says so. A task's own creation is reported by its listener anyway. The same goes
-for a record the storage answers nothing about while the rest of a report is being read: the cockpit
-keeps what it stored before, and the log names both readings of that answer.
+#### `getUserTask` answers right away
+
+`getUserTask` is a question your code waits for, so its answer cannot be sent later. It reads the task
+from the storage at once. A task which started a moment ago may not be there yet, and then the answer
+is empty. Empty means the storage said nothing about the task. It does not mean that the task is over.
+Ask again a little later, or take the task from the event which told you about it.
+
+To know which cluster to ask, the cockpit takes the adapter from the note of the start, from the only
+adapter your application has, or from the open task you asked about, as VanillaBP delivered it. Only
+when none of them names the adapter does it ask VanillaBP to elect one. That election may wait a few
+seconds for the cluster, inside your transaction. It happens only in an application with more than one
+adapter, for a workflow VanillaBP holds no note of.
 
 None of this differs per release line.
 

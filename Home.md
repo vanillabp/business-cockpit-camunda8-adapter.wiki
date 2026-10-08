@@ -129,6 +129,26 @@ them either. Nobody can work out later who caused a case, so a case which ran wi
 stays without one. [Configuration](Configuration#what-a-workflow-module-tells-the-cockpit) says where
 else the key may stand.
 
+A user task the cockpit shows still needs a method or a mark. VanillaBP ends the start when a task of a
+process your application claims has no `@WorkflowTask` method. A `@UserTaskDetailsProvider` method does
+not count, because it only says what the cockpit shows. Where your code has no method for a user task,
+mark the task:
+
+```yaml
+vanillabp:
+  workflow-modules:
+    taxi-ride:
+      workflows:
+        TaxiRide:
+          tasks:
+            ConfirmRide:
+              implemented-externally: true
+```
+
+`ConfirmRide` is the element id of the user task, and its task definition works too. The key and the
+other places it may stand are described under
+[Workflow tasks](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#a-task-something-else-serves).
+
 Nothing is configured per adapter id. The Camunda 8 half reads what it needs about a cluster out of
 `vanillabp.adapters.<id>.*`, which the Camunda 8 adapter already owns, and adds no key of its own. Two
 configured Camunda 8 adapter ids are two clusters, and both are watched: what the cockpit is told carries

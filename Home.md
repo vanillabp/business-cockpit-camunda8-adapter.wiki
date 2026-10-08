@@ -193,9 +193,22 @@ cancellation of theirs stays unreported.
 Under `use-prefix` name-clash avoidance the listener types carry the prefixed identifiers, exactly as the
 adapter's own job types do, and what the cockpit is told carries the plain ones your application wrote.
 
-A BPMN process which no `@WorkflowService` class of your application claims gets no listeners at all. A
-listener without retries whose job nobody serves would stop such a workflow where it sits, and there is no
-business case to report for it either.
+Only a process your application claims gets these listeners. A `@WorkflowService` class claims a process
+when it names it as its `bpmnProcess` or among its `secondaryBpmnProcesses`. So a process a call activity
+starts counts too, as long as the service of the caller names it, and its user tasks are reported as
+steps of the calling case.
+
+Every other process gets no listener and is never reported. There are two kinds:
+
+- A process your workflow module deploys but no `@WorkflowService` class claims. VanillaBP ends the start
+  for such a process unless you mark it with
+  `vanillabp.workflow-modules.<workflow module>.workflows.<bpmn process id>.implemented-externally: true`.
+  The mark lets the start go on. It does not make the cockpit watch the process.
+- A process somebody deployed to the cluster without VanillaBP. This adapter never sees its model.
+
+A listener without retries whose job nobody serves would stop such a workflow where it sits, and there is
+no business case to report for it either. Whether a process is claimed is VanillaBP's answer, and the
+adapter asks for it rather than working it out itself.
 
 ### What each of them reports
 

@@ -124,10 +124,11 @@ inject it whether it used it or not. It is injected only where it is used now.
 
 A `@TaskParam` parameter of a details provider receives the value of its process variable. The listener
 job of a user task carries only the variables the details providers of that task read, and not all
-variables of the workflow. A report of a change you report with `aggregateChanged` is
-built without the listener job, and there such a parameter receives `null`. Read what it needs from the
-workflow aggregate in that case. The [home page](Home#what-each-of-them-reports) has the details.
-[(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#26-a-listener-job-carries-what-the-details-providers-read---where-the-names-come-from-replaced-by-decision-27)
+variables of the workflow. A report of a change you report with `aggregateChanged`, and the answer of
+`getUserTask`, are built without the listener job. There the cockpit reads the same variables from the
+cluster's searchable storage, so the parameter gets the same value. The
+[home page](Home#what-each-of-them-reports) has the details.
+[(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#28-a-report-built-from-the-storage-reads-the-same-variables-as-a-listener-job)
 
 ## What is gone
 

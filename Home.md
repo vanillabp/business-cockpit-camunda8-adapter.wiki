@@ -310,12 +310,16 @@ job carries only the variables its worker asked for. So the worker of a user tas
 the details providers of that task read with `@TaskParam`, besides the workflow aggregate's id. VanillaBP
 names them per BPMN process, so a provider of another process which uses the same element id adds
 nothing.
-[(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#27-vanillabp-names-the-variables-per-workflow-module-and-bpmn-process)
+[(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#27-vanillabp-names-the-variables-per-workflow-module-and-bpmn-process---extended-by-decision-28)
 The worker does not ask for the other variables of the workflow. The `@MultiInstanceIndex`,
 `@MultiInstanceTotal` and `@MultiInstanceElement` parameters of a provider receive the round of the
-task the same way, as a `@WorkflowTask` method would. A report of a change you report yourself is the
-exception. It is built from the cluster's searchable storage, which has no variables, so a `@TaskParam`
-parameter receives `null` there. [(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#26-a-listener-job-carries-what-the-details-providers-read---where-the-names-come-from-replaced-by-decision-27)
+task the same way, as a `@WorkflowTask` method would.
+
+A report of a change you report yourself, and the answer of `getUserTask`, are built from the cluster's
+searchable storage, not from a listener job. A task there carries no variables, so the cockpit asks the
+storage for the same variables in one more request. Your provider gets the same values on both ways.
+Where no provider of the task reads a variable and the task is in no multi-instance element, there is
+no extra request. [(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#28-a-report-built-from-the-storage-reads-the-same-variables-as-a-listener-job)
 
 ### What it reads back
 

@@ -203,7 +203,9 @@ Every other process gets no listener and is never reported. There are two kinds:
 - A process your workflow module deploys but no `@WorkflowService` class claims. VanillaBP ends the start
   for such a process unless you mark it with
   `vanillabp.workflow-modules.<workflow module>.workflows.<bpmn process id>.implemented-externally: true`.
-  The mark lets the start go on. It does not make the cockpit watch the process.
+  The mark lets the start go on. It does not make the cockpit watch the process. The rule comes from
+  VanillaBP itself and is described under
+  [a process somebody else serves](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#a-process-somebody-else-serves).
 - A process somebody deployed to the cluster without VanillaBP. This adapter never sees its model.
 
 A listener without retries whose job nobody serves would stop such a workflow where it sits, and there is

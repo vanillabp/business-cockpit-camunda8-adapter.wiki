@@ -299,12 +299,15 @@ you wrote. Both come out of the model this adapter deploys, so they say what you
 
 A `@TaskParam` parameter of a details provider receives the value of that process variable. A Camunda 8
 job carries only the variables its worker asked for. So the worker of a user task asks for the variables
-the details providers of that task read with `@TaskParam`, besides the workflow aggregate's id. It does
-not ask for the other variables of the workflow. The `@MultiInstanceIndex`, `@MultiInstanceTotal` and
-`@MultiInstanceElement` parameters of a provider receive the round of the task the same way, as a
-`@WorkflowTask` method would. A report of a change you report yourself is the exception. It is built from
-the cluster's searchable storage, which has no variables, so a `@TaskParam` parameter receives `null`
-there. [(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#26-a-listener-job-carries-what-the-details-providers-read)
+the details providers of that task read with `@TaskParam`, besides the workflow aggregate's id. VanillaBP
+names them per BPMN process, so a provider of another process which uses the same element id adds
+nothing.
+[(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#27-vanillabp-names-the-variables-per-workflow-module-and-bpmn-process)
+The worker does not ask for the other variables of the workflow. The `@MultiInstanceIndex`,
+`@MultiInstanceTotal` and `@MultiInstanceElement` parameters of a provider receive the round of the
+task the same way, as a `@WorkflowTask` method would. A report of a change you report yourself is the
+exception. It is built from the cluster's searchable storage, which has no variables, so a `@TaskParam`
+parameter receives `null` there. [(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#26-a-listener-job-carries-what-the-details-providers-read---where-the-names-come-from-replaced-by-decision-27)
 
 ### What it reads back
 

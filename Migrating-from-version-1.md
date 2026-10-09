@@ -127,7 +127,7 @@ job of a user task carries only the variables the details providers of that task
 variables of the workflow. A report of a change you report with `aggregateChanged` is
 built without the listener job, and there such a parameter receives `null`. Read what it needs from the
 workflow aggregate in that case. The [home page](Home#what-each-of-them-reports) has the details.
-[(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#26-a-listener-job-carries-what-the-details-providers-read)
+[(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#26-a-listener-job-carries-what-the-details-providers-read---where-the-names-come-from-replaced-by-decision-27)
 
 ## What is gone
 

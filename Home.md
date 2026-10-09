@@ -286,7 +286,15 @@ nothing.
 
 A process started by a call activity reports nothing of its own. It carries the same workflow aggregate as
 the workflow which called it, and that workflow is the business case; a user task inside it is reported as
-a task of that case.
+a task of that case. The report names the process the task sits in, so the called process, its version
+and its element id. Your details provider is picked by those. Only the workflow of the report is the
+calling case.
+
+This needs the id of your workflow aggregate in the called process. Camunda 8 copies the caller's
+variables into a called process, unless the call activity says `propagateAllParentVariables="false"`.
+Where the attribute is missing, the Camunda 8 adapter writes `true`. If you set `false`, add an input
+mapping for the variable which carries the aggregate's id, named after its `@Id` attribute. Without it,
+the listener jobs of the called process fail, and the cockpit finds none of its user tasks.
 
 The business key of a case is the id of your workflow aggregate, the value of its `@Id` attribute. To
 VanillaBP a business key is a business key only where it says exactly that, so a business id a cluster
@@ -366,7 +374,21 @@ seconds for the cluster, inside your transaction. It happens only in an applicat
 adapter, for a workflow VanillaBP holds no note of. A question may wait like this. A change you report
 never does, see [above](#a-change-you-report-does-not-wait).
 
-None of this differs per release line.
+#### User tasks of a called process
+
+Both `aggregateChanged` and `getUserTask` find a user task which sits in a process the case started by a
+call activity. The search asks for the user tasks of the case's process and of every process which
+shares its workflow aggregate, as far as this adapter wired them. These are the processes your workflow
+service names among its `secondaryBpmnProcesses`. That includes a process a call activity reaches by an
+expression. A called process with a workflow aggregate of its own is a case of its own, and its tasks are
+found for its own aggregate only. Camunda 8 copies the caller's variables into it as well, but the search
+leaves it out.
+
+A task found this way names its own process, like the report of its listener. So both reports pick the
+same details provider.
+
+None of this differs per release line. On 8.8 and 8.9 the search sends one request per process, because
+those clients cannot ask for several processes at once.
 
 This lag never touches a report of an event. Such a report is built from the job, and the job is there
 before the exporter is.

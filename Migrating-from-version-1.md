@@ -122,9 +122,12 @@ reported twice is recognizable as one.
 `BusinessCockpitService` is optional. Version 1 required the workflow service of a primary process to
 inject it whether it used it or not. It is injected only where it is used now.
 
-A `@TaskParam` parameter of a details provider receives `null`. A Camunda 8 listener job is asked for the
-workflow aggregate's id and for no other variable, because every job of every workflow would then carry
-them. Read what such a parameter needs from the workflow aggregate, which the details provider is given.
+A `@TaskParam` parameter of a details provider receives the value of its process variable. The listener
+job of a user task carries only the variables the details providers of that task read, and not all
+variables of the workflow. A report of a change you report with `aggregateChanged` is
+built without the listener job, and there such a parameter receives `null`. Read what it needs from the
+workflow aggregate in that case. The [home page](Home#what-each-of-them-reports) has the details.
+[(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#26-a-listener-job-carries-what-the-details-providers-read)
 
 ## What is gone
 

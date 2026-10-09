@@ -317,9 +317,15 @@ task the same way, as a `@WorkflowTask` method would.
 
 A report of a change you report yourself, and the answer of `getUserTask`, are built from the cluster's
 searchable storage, not from a listener job. A task there carries no variables, so the cockpit asks the
-storage for the same variables in one more request. Your provider gets the same values on both ways.
-Where no provider of the task reads a variable and the task is in no multi-instance element, there is
-no extra request. [(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#28-a-report-built-from-the-storage-reads-the-same-variables-as-a-listener-job)
+storage for the same variables in one more request. Your provider gets the same values either way,
+the round of a multi-instance element included. That holds for a process which a call activity names by
+an expression as well: its round comes from the caller, so the cockpit asks for it even where your
+provider reads no variable. There is no extra request where no provider of the task reads a variable,
+the task is in no multi-instance element, and no call activity names its process by an expression.
+
+The cluster's exporter may write a task to the storage a little before its variables. A report built in
+that moment carries fewer values. The cockpit does not wait for them, because the storage does not say
+when the variables of a task are complete. [(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#28-a-report-built-from-the-storage-reads-the-same-variables-as-a-listener-job)
 
 ### What it reads back
 

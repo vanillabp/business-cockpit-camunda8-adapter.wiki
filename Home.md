@@ -211,6 +211,7 @@ Every other process gets no listener and is never reported. There are two kinds:
 A listener without retries whose job nobody serves would stop such a workflow where it sits, and there is
 no business case to report for it either. Whether a process is claimed is VanillaBP's answer, and the
 adapter asks for it rather than working it out itself.
+[(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#25-only-a-process-a-workflow-service-claims-gets-listeners-and-vanillabp-says-which-those-are---extends-decision-5)
 
 ### What each of them reports
 

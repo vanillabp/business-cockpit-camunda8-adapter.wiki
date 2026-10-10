@@ -62,8 +62,7 @@ answers starve each other. What that buys, and what it costs a rolling upgrade, 
 There is one thing about your cluster the cockpit insists on, and the adapter insists on it too: it has to
 have secondary storage (`camunda.data.secondary-storage.type`). A report of an event is built from the
 listener job and needs nothing else, but `aggregateChanged` and `getUserTask` search that storage for the
-workflows and the tasks of a case, and on cluster 8.8 the adapter asks it which workflow a called process
-belongs to.
+workflows and the tasks of a case, and the adapter asks it which case a called process belongs to.
 
 ## Where the reports go
 

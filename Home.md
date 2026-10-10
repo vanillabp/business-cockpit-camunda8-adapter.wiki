@@ -26,8 +26,8 @@ adds what a user of the Camunda 8 half has to know:
 1. [Configuration](Configuration)<br>
    Every key the cockpit reads, and the version-1 key it replaces.
 1. [What this adapter writes into your BPMN](#what-this-adapter-writes-into-your-bpmn)<br>
-   The listeners it adds, where they sit and what each of them reports, and what
-   `aggregateChanged` and `getUserTask` read back from the cluster.
+   The listeners it adds, where they sit and what each of them reports, when a called process is a
+   case of its own, and what `aggregateChanged` and `getUserTask` read back from the cluster.
 1. [When a report takes longer than its lock](#when-a-report-takes-longer-than-its-lock)<br>
    What the cluster does with a report which outlives the lock of its listener job, what a
    lease costs a rolling upgrade, and what a details provider which never returns takes with it.
@@ -48,8 +48,8 @@ each report goes into the store of the case it belongs to.
 
 Your cluster needs secondary storage, which the Camunda 8 adapter requires anyway. A report of an event
 is built from the listener job which carries it and needs nothing else, but `aggregateChanged` and
-`getUserTask` read that storage for the workflows and the tasks of a case, and on cluster 8.8 the
-adapter asks it which workflow a called process belongs to.
+`getUserTask` read that storage for the workflows and the tasks of a case. The adapter also asks it
+which case a called process belongs to, see [below](#a-called-process).
 
 ### Which release line
 
@@ -284,11 +284,30 @@ Camunda 7 answers the same, so moving an application to the other engine does no
 cockpit shows. Deleting an instance is no cancellation either, and it creates no job at all and reports
 nothing.
 
-A process started by a call activity reports nothing of its own. It carries the same workflow aggregate as
-the workflow which called it, and that workflow is the business case; a user task inside it is reported as
-a task of that case. The report names the process the task sits in, so the called process, its version
-and its element id. Your details provider is picked by those. Only the workflow of the report is the
-calling case.
+#### A called process
+
+A process started by a call activity is one of two things. It depends on its workflow aggregate:
+
+- **It shares the aggregate of the workflow which called it.** It is a step of that case and reports
+  nothing of its own. A user task inside it is reported as a task of the calling case. The report names
+  the process the task sits in, so the called process, its version and its element id. Your details
+  provider is picked by those. Only the workflow of the report is the calling case.
+- **It has a workflow aggregate of its own.** It is a case of its own. VanillaBP starts it as a workflow
+  of its own and builds its aggregate with your `@WorkflowStartedByBpms` method. The cockpit reports its
+  start, its end and its user tasks under the called instance. The calling case does not show it, and
+  there is no link between the two cases.
+
+VanillaBP decides which processes share an aggregate, the same way it does for its own call activities:
+by the `@WorkflowService` classes which declare them. A process which no `@WorkflowService` declares
+shares nothing, so a case it calls is a case of its own. The steps of a chain stay with the highest
+caller they share the aggregate with. Where a case with an aggregate of its own calls a step, the step
+belongs to that case and not to the one above it.
+
+To find out which case a called process belongs to, the adapter reads the call hierarchy from the
+cluster's secondary storage. It does so only for a process which shares its aggregate with another
+process. A called process with an aggregate of its own costs nothing. The storage runs a little behind the
+engine, so the adapter waits for it as long as `workflow-visibility-timeout` of the Camunda 8 adapter
+says. If the wait runs out, the report goes to the top of the hierarchy and the log says why.
 
 This needs the id of your workflow aggregate in the called process. Camunda 8 copies the caller's
 variables into a called process, unless the call activity says `propagateAllParentVariables="false"`.

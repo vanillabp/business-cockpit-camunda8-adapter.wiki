@@ -67,11 +67,10 @@ line of the adapter you run and let [Renovate](https://docs.renovatebot.com/) ke
 The versions below are the snapshots of the current GA line; a release carries its line, for example
 `0.9.0-8.9`.
 
-The 8.10 line is a preview, and so is the cluster it is built against. On `camunda/camunda:8.10.0-alpha5`
-no listener job of a Camunda user task reaches the worker it belongs to
-([camunda/camunda#58193](https://github.com/camunda/camunda/issues/58193)), so an application running
-that pair sees none of its user tasks in the cockpit, and VanillaBP does not learn of them either. Take
-the line if you want to watch a cancelled case arrive. Use the GA line for anything people depend on.
+8.10 is the current GA line. Camunda released `8.10.0` on 2026-09-29, and a build without a profile
+is this line. 8.8 and 8.9 are bugfix lines: they take fixes, and nothing which needs a newer
+cluster. Only the 8.10 line reports a cancelled case, see
+[what each of them reports](#what-each-of-them-reports).
 
 ### Spring Boot
 
@@ -446,10 +445,11 @@ mode `use-prefix` or `none` leaves both ids on one job type. And it can be an ex
 listener workers of its own on the same cluster, which is what the cockpit does. None of them has
 to be there for a second run. They only make one more likely.
 
-The 8.10 preview line behaves the other way round. Its client stops asking for jobs while its
-handler holds one, so a single pod with one worker starts no second run there. Do not build on
-that. It is the older form of the client, Camunda repaired it in 8.8.37 and in 8.9.18, and the
-repaired form is what this adapter is built against.
+The 8.10 line behaves the same. Its client `8.10.0` also keeps asking for jobs while a handler of
+the same worker runs, so there too the worker which lost the job gets it back. The pre-releases of
+8.10 had an older client which stopped asking while its handler held a job. Camunda repaired that
+in 8.8.37, in 8.9.18 and in 8.10.0, and every line of this adapter is built against a repaired
+client.
 
 Which answer the cluster keeps depends on your release line.
 
@@ -459,9 +459,9 @@ So the run which took the job over is the run which finishes it. The older run i
 line in the log names its job and says another activation holds it. That refusal raises no
 incident and costs the job no retry.
 
-Whether a lease also settles a worker which races against itself is not measured. No release
-carries both halves today: the lines which race have no lease, and the line which leases has the
-client which stays quiet.
+This also holds when one worker races against itself. We measured it on 2026-10-01 against
+`camunda/camunda:8.10.0` with client `8.10.0`: the worker had the job back within a second of the
+lock, the run whose lock ran out was refused, and the job was not failed.
 
 Before 8.10 there is no lease, and the job is gone as soon as one run has answered. The cluster
 keeps the answer which arrives first, whichever run sent it. The other run is refused with an HTTP
@@ -516,12 +516,13 @@ no log line does.
 
 Two things are ours to add.
 
-The first is the preview line. Up to `8.10.0-alpha5` the Camunda client plans its next poll only
-when no job of that worker is still in a handler, so such a worker stops asking for work at all. A
-worker of this extension is one listener type of one workflow module, so one hanging provider takes
-every report of that type with it and not only the case it sits in. Camunda repaired that in
-`8.8.37` and in `8.9.18`, the two GA lines this adapter is built against, and has not carried the
-fix into 8.10 up to `8.10.0-alpha5`.
+The first is an older client. Before `8.8.37` and `8.9.18`, and in the pre-releases of 8.10, the
+Camunda client planned its next poll only when no job of that worker was still in a handler, so
+such a worker stopped asking for work at all. A worker of this extension is one listener type of
+one workflow module, so with that client one hanging provider took every report of that type with
+it and not only the case it sat in. Camunda repaired that in `8.8.37`, in `8.9.18` and in
+`8.10.0`, and every line of this adapter is built against a repaired client. So a hanging provider
+costs one slot and not the whole worker.
 
 The second is what a limit would mean here. Your provider runs in a job handler, the same way a
 `@WorkflowTask` method of a service task runs in one, and nobody puts a limit around it: not your

@@ -43,10 +43,12 @@ stays a map of lists. What a key means is on the [Configuration](Configuration) 
 and why is in the last section of it.
 
 The one section which does change is the cockpit's own `camunda8` block below a workflow module.
-Those keys described workers on the same cluster the adapter already talks to, and the adapter's own
-keys below `vanillabp.adapters.<id>` are read instead, so an application which tuned its adapter has
-tuned the cockpit's workers with it. `workflow-visibility-timeout` is gone altogether, together with
-the waiting it configured.
+Those keys described workers on the same cluster the adapter already talks to. The adapter's own keys
+below `vanillabp.adapters.<id>` are read instead, so an application which tuned its adapter has tuned
+the cockpit's workers with it. `workflow-visibility-timeout` is gone as a key of the cockpit, and so is
+the waiting it configured. The Camunda 8 adapter has a key of that name, and the two waits the cockpit
+still has read it. The [Configuration](Configuration#where-the-cockpit-still-waits) page says when they
+wait.
 
 A key which is gone, `rest.log` and `rest.retry.*` among them, does nothing on Spring Boot where it
 is left standing, and on Quarkus it ends the build with a message naming it: that platform refuses a
@@ -109,6 +111,14 @@ the cluster in the caller's transaction at all. Where it cannot build the report
 down, it builds it when the outbox sends the entry, and it tries again there while the cluster does not
 know the workflow or the task yet. `getUserTask` still answers right away, so shortly after a start its
 answer can be empty. The [home page](Home#what-it-reads-back) has the details.
+
+The cockpit still waits for the cluster in two places, but not for what version 1 waited for. Both
+read the Camunda 8 adapter's `vanillabp.adapters.<id>.workflow-visibility-timeout`, ten seconds by
+default and zero for no waiting at all. On line 8.8 a listener job asks the cluster for the root of its
+call hierarchy, because the job does not name it. On every line a called process which shares its
+workflow aggregate with another process asks for the chain of calls above it. Neither wait sits in the
+transaction of `aggregateChanged`. The [Configuration](Configuration#where-the-cockpit-still-waits) page
+says when each one waits.
 
 The `version` attribute of `@UserTaskDetailsProvider` is read now. Version 1 documented it and never
 looked at it, so a method carrying it ran for every version of your model. It selects the method now, and

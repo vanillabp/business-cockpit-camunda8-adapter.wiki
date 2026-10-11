@@ -49,7 +49,8 @@ each report goes into the store of the case it belongs to.
 Your cluster needs secondary storage, which the Camunda 8 adapter requires anyway. A report of an event
 is built from the listener job which carries it and needs nothing else, but `aggregateChanged` and
 `getUserTask` read that storage for the workflows and the tasks of a case. The adapter also asks it
-which case a called process belongs to, see [below](#a-called-process).
+which case a called process belongs to, see [below](#a-called-process). On line 8.8 it asks for every
+workflow whether another process called it.
 
 ### Which release line
 
@@ -306,8 +307,11 @@ belongs to that case and not to the one above it.
 To find out which case a called process belongs to, the adapter reads the call hierarchy from the
 cluster's secondary storage. It does so only for a process which shares its aggregate with another
 process. A called process with an aggregate of its own costs nothing. The storage runs a little behind the
-engine, so the adapter waits for it as long as `workflow-visibility-timeout` of the Camunda 8 adapter
-says. If the wait runs out, the report goes to the top of the hierarchy and the log says why.
+engine, so the adapter waits for it as long as `vanillabp.adapters.<id>.workflow-visibility-timeout` of
+the Camunda 8 adapter says, ten seconds by default. If the wait runs out, the report goes to the top of
+the hierarchy and the log says why. Line 8.8 has one more wait, for every workflow, because its jobs do
+not say whether another process called them. The [Configuration](Configuration#where-the-cockpit-still-waits)
+page says when each wait happens and what it costs.
 
 This needs the id of your workflow aggregate in the called process. Camunda 8 copies the caller's
 variables into a called process, unless the call activity says `propagateAllParentVariables="false"`.

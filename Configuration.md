@@ -11,7 +11,8 @@ and what changed against version 1.
    Where the module answers, how its forms are served, in which languages it reports and who
    names the initiator of its reports.
 1. [What changed against version 1](#what-changed-against-version-1)<br>
-   The keys which are gone, the keys which are new, and the two settings which behave differently.
+   The keys which are gone, the keys which are new, the two settings which behave differently, and
+   where the cockpit still waits for the cluster.
 
 ## Where the keys live
 
@@ -203,7 +204,7 @@ Camunda 8 adapter's now:
 | `poll-request-timeout` (same three levels) | `vanillabp.adapters.<id>.request-timeout`, per adapter |
 | `stream-enabled` (same three levels) | `vanillabp.adapters.<id>.stream-enabled`, per adapter |
 | `stream-timeout` (same three levels) | `vanillabp.adapters.<id>.stream-timeout`, per adapter |
-| `workflow-visibility-timeout` | nothing; the waiting it configured is gone, see below |
+| `workflow-visibility-timeout` | nothing of the cockpit's own; the waits which are left read the adapter's `vanillabp.adapters.<id>.workflow-visibility-timeout`, see [below](#where-the-cockpit-still-waits) |
 
 Those five worker keys were the cockpit's own copy of what the Camunda 8 adapter already configured. A
 worker of the cockpit is a worker on the same cluster, so it is opened the way the adapter opens its
@@ -216,11 +217,49 @@ of 1.5 and 10 seconds. And every setting is read and validated while the applica
 when the first event arrives, so the log of the first boot is what you work from.
 
 `workflow-visibility-timeout` said how long version 1 would keep asking the cluster for a workflow it had
-just been told about, inside the transaction of the caller. Version 2 does not ask in the caller's
-transaction. A change reported for a workflow the cluster does not know yet is built when the outbox sends
-it, and it is sent again a little later while the cluster still does not know the workflow. A report of an
-event never asks at all, so it never waits. On cluster 8.8 this key still bounds one wait, the one for the
-call hierarchy of a job, which is what says whether a workflow is a case of its own.
+just been told about, inside the transaction of the caller. That key is gone, and so is that waiting.
+Version 2 does not ask in the caller's transaction. A change reported for a workflow the cluster does not
+know yet is built when the outbox sends it. It is sent again a little later while the cluster still does
+not know the workflow.
+
+### Where the cockpit still waits
+
+The cockpit still waits for the cluster in two places. Both wait for the cluster's secondary storage,
+which runs a little behind the engine. Both read the key of the same name of the Camunda 8 adapter,
+`vanillabp.adapters.<id>.workflow-visibility-timeout`. It is ten seconds by default, and zero switches the
+waiting off. The key belongs to the
+[VanillaBP Camunda 8 adapter](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#the-lag-of-the-query-api),
+which waits that long for the same storage. So you set it once, for both.
+
+| Line | When it waits | What it waits for |
+|---|---|---|
+| 8.8 | in every listener job, and for every task read from the storage | the root of the call hierarchy, because the job does not name it |
+| 8.8, 8.9, 8.10 | for a called process which shares its workflow aggregate with another process | the chain of calls above it, which says the case it belongs to |
+
+On 8.8 a job does not say whether another process called its workflow. So the cockpit asks the cluster
+for the call hierarchy of the job's process instance. It asks once per instance and remembers the answer.
+It waits only while the storage does not know the instance at all. That can happen to any workflow which
+started a moment ago, called or not. If the time runs out, the cockpit treats the workflow as a case of
+its own, and the log says so. On 8.9 and 8.10 the job names its root, so nothing is asked here.
+
+On every line, a called process which shares its workflow aggregate with another process needs the chain
+of calls above it. That chain says which case the process belongs to, see
+[A called process](Home#a-called-process). A workflow nobody called and a called process with an
+aggregate of its own cost no request. If the time runs out, the report goes to the top of the hierarchy,
+and the log says so. On 8.8 this wait is normally short, because the first one already waited for the
+same storage.
+
+Both waits happen inside a listener job. The transition waits for them, and the time counts against the
+lock of the job, see [When a report takes longer than its lock](Home#when-a-report-takes-longer-than-its-lock).
+They also happen when a report is built from the storage. That is when the outbox sends a change you
+reported, and when `getUserTask` answers. They never happen in the transaction of `aggregateChanged`. Set
+the key to zero where a transition must not wait. Then the cockpit asks once and takes the answer it
+gets. Why line 8.8 pays more is
+[decision 7](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#7-a-line-differs-in-what-it-costs-not-in-what-it-reports---where-the-business-id-is-read-from-superseded-by-decision-8).
+Why a called process may be a case of its own is
+[decision 30](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#30-a-called-process-with-a-workflow-aggregate-of-its-own-is-a-case-of-its-own).
+The lines are listed in the
+[README](https://github.com/vanillabp/businesscockpit-camunda8-adapter#release-lines) of the repository.
 
 What else changes for an application coming from version 1 is on
 [Migrating from Version 1](Migrating-from-version-1).

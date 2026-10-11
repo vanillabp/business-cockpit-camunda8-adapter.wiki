@@ -47,7 +47,7 @@ workflow which was rolled back. An application whose aggregates live in more tha
 each report goes into the store of the case it belongs to.
 
 Your cluster needs secondary storage, which the Camunda 8 adapter requires anyway. A report of an event
-is built from the listener job which carries it and needs nothing else, but `aggregateChanged` and
+is built from the listener job which carries it and needs nothing else. But `aggregateChanged` and
 `getUserTask` read that storage for the workflows and the tasks of a case. The adapter also asks it
 which case a called process belongs to, see [below](#a-called-process). On line 8.8 it asks for every
 workflow whether another process called it.
@@ -124,9 +124,9 @@ with a message naming the key which fills it.
 
 `initiator-source` has no default, and a reporting module without it does not start. Write
 `by-application` where your details providers set the initiator themselves, which is the usual case,
-and `system` where this module knows no action a user causes. Camunda 8 cannot answer it for you: a
+and `system` where this module knows no action a user causes. Camunda 8 cannot answer it for you. A
 listener job does not carry the user who started an instance, and the searchable storage does not hold
-them either. Nobody can work out later who caused a case, so a case which ran without an initiator
+that user either. Nobody can work out later who caused a case, so a case which ran without an initiator
 stays without one. [Configuration](Configuration#what-a-workflow-module-tells-the-cockpit) says where
 else the key may stand.
 
@@ -185,7 +185,7 @@ application deploys a new process version once, which
 [Migrating from Version 1](Migrating-from-version-1) describes.
 
 The `cancel` listener is the second reason, and only a build of the 8.10 line writes it. Camunda 8 gained
-that event type with 8.10 and takes it on the process element alone, so a cluster of line 8.8 or 8.9 would
+that event type with 8.10 and takes it on the process element only. A cluster of line 8.8 or 8.9 would
 refuse a model which carried it. Moving an application from the 8.9 build to the 8.10 build therefore
 changes the bytes of every process once more, and the next deployment stores a new process version for it.
 Workflows which were started before that deployment keep running on the version they began on, so a
@@ -255,11 +255,11 @@ completed, and the three task listeners report a user task as created, cancelled
 
 Terminating an instance is reported by the `cancel` listener at the process, which the 8.10 line has. The
 user tasks of that workflow arrive as cancelled first, because their own `canceling` listener runs before
-the cluster gets to the process, and the case arrives as cancelled behind them. Neither report is derived
+the cluster gets to the process. The case arrives as cancelled after them. Neither report is derived
 from the other. Each thing says what happened to itself.
 
 On line 8.8 and line 8.9 the case is the one thing which is never reported. Their clusters hand out no job
-when an instance is terminated, and the `end` listener of a process does not run then either, so no
+when an instance is terminated. The `end` listener of a process does not run then either, so no
 completion arrives in its place. The user tasks still arrive as cancelled, so what a person sees is a case
 with an empty task list which nothing ever closes. `GAPS.md` in the repository says what would close it.
 
@@ -282,7 +282,7 @@ reported as completed. An interrupting event subprocess ends the instance the sa
 reports it as completed too. Nothing ended either of them from the outside. The model cleared the other
 tokens away and ran the process to its end, and an instance which runs to its end is a completed one.
 Camunda 7 answers the same, so moving an application to the other engine does not change what the
-cockpit shows. Deleting an instance is no cancellation either, and it creates no job at all and reports
+cockpit shows. Deleting an instance is no cancellation either. It creates no job at all and reports
 nothing.
 
 #### A called process
@@ -291,8 +291,8 @@ A process started by a call activity is one of two things. It depends on its wor
 
 - **It shares the aggregate of the workflow which called it.** It is a step of that case and reports
   nothing of its own. A user task inside it is reported as a task of the calling case. The report names
-  the process the task sits in, so the called process, its version and its element id. Your details
-  provider is picked by those. Only the workflow of the report is the calling case.
+  the process the task sits in: the called process, its version and the element id of the task. Your
+  details provider is picked by those. Only the workflow of the report is the calling case.
 - **It has a workflow aggregate of its own.** It is a case of its own. VanillaBP starts it as a workflow
   of its own and builds its aggregate with your `@WorkflowStartedByBpms` method. The cockpit reports its
   start, its end and its user tasks under the called instance. The calling case does not show it, and
@@ -319,13 +319,13 @@ Where the attribute is missing, the Camunda 8 adapter writes `true`. If you set 
 mapping for the variable which carries the aggregate's id, named after its `@Id` attribute. Without it,
 the listener jobs of the called process fail, and the cockpit finds none of its user tasks.
 
-The business key of a case is the id of your workflow aggregate, the value of its `@Id` attribute. To
-VanillaBP a business key is a business key only where it says exactly that, so a business id a cluster
+The business key of a case is the id of your workflow aggregate, the value of its `@Id` attribute. VanillaBP
+takes a value as the business key only where it is called exactly that. So a business id which a cluster
 holds beside it is not read. Every report names the same value, whichever release line you run and
 whether it comes from a listener job or from `aggregateChanged`.
 
 Where neither a template nor a details provider produced a title, the cockpit shows the BPMN name of the
-user task, respectively of the process. A model which carries no name there is shown under the identifier
+user task or of the process. A model which carries no name there is shown under the identifier
 you wrote. Both come out of the model this adapter deploys, so they say what your file says.
 
 A `@TaskParam` parameter of a details provider receives the value of that process variable. A Camunda 8
@@ -508,9 +508,9 @@ time limit of its own.
 The report of this extension is built inside the job handler, so the method which hangs is your
 `@UserTaskDetailsProvider` or `@WorkflowDetailsProvider`. What that costs is what it costs your
 adapter, and the Camunda 8 adapter writes it down under
-[a handler which never returns](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#a-handler-which-never-returns):
-the slot never comes back, the worker stays healthy while another slot is free, the case keeps the
-lock it was handed out with, and when `job-timeout` passes the cluster hands the job out again
+[a handler which never returns](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#a-handler-which-never-returns).
+The slot never comes back. The worker stays healthy while another slot is free. The case keeps the
+lock it was handed out with. And when `job-timeout` passes, the cluster hands the job out again
 while the first run is still in your provider. The gauges named there are what shows it, because
 no log line does.
 
@@ -526,8 +526,8 @@ fix into 8.10 up to `8.10.0-alpha5`.
 The second is what a limit would mean here. Your provider runs in a job handler, the same way a
 `@WorkflowTask` method of a service task runs in one, and nobody puts a limit around it: not your
 adapter, and not this extension. A report which cannot be built costs an incident on the
-transition, which is what a provider that throws already gets, so a limit chosen for you would
-turn a slow answer into that incident at a moment nobody picked. The moment is yours, because you
+transition, and a provider which throws already gets one. So a limit chosen for you would turn a
+slow answer into that incident at a moment nobody picked. The moment is yours, because you
 know the call your provider makes and what giving up on it costs. So give that call a limit of its
 own, inside your provider.
 

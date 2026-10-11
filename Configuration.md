@@ -25,50 +25,53 @@ vanillabp.workflow-modules.<moduleId>.workflows.<process>.cockpit.<key>
 vanillabp.workflow-modules.<moduleId>.workflows.<process>.user-tasks.<task>.cockpit.<key>
 ```
 
-The most specific value wins per key: what a user task says beats what its workflow says, and what a
-workflow says beats what its workflow module says. What holds for the whole application, which is the
-transport, the templates and the two switches, is written once at the top and exists nowhere else.
-`initiator-source` is the one key of the top which a workflow module and a single workflow may still
-answer for themselves.
+The most specific value wins per key. What a user task says beats what its workflow says, and what a
+workflow says beats what its workflow module says. Some settings hold for the whole application: the
+transport, the templates and the two switches. Those are written once at the top and exist nowhere
+else. `initiator-source` is the one exception: it stands at the top, and a workflow module or a single
+workflow may still answer it for itself.
 
 VanillaBP reads nothing below `vanillabp.cockpit`, so the cockpit binds that part of the tree itself on
-both platforms. On Quarkus that binding is also what lets the application start, because a key below
-`vanillabp` which nothing declares ends the startup there: a misspelled key ends the Quarkus build with
-a message naming it and the key it was nearest to, and a key of version 1 which is gone ends it with
-what became of that key. Spring Boot ignores both. A workflow module's own
+both platforms. On Quarkus that binding is also what lets the application start at all, because a key
+below `vanillabp` which nothing declares ends the startup there. A misspelled key ends the Quarkus build
+with a message naming it and the key it was nearest to. A key of version 1 which is gone ends the build
+with a message saying what became of that key. Spring Boot ignores both. A workflow module's own
 defaults file (`<moduleId>.yaml` next to its BPMN files) carries these keys as well, below everything the
 application itself writes.
 
 ## What the Camunda 8 half reads
 
-The Camunda 8 half of the cockpit adds no key of its own. What it has to know about a cluster is where
-that cluster is, which tenant a workflow module is deployed under, how long a listener job stays locked
-for its worker and how that worker polls; it reads all of that from `vanillabp.adapters.<id>.*`, which
-the [VanillaBP Camunda 8 adapter](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration) owns.
+The Camunda 8 half of the cockpit adds no key of its own. It has to know a few things about a cluster:
+where that cluster is, which tenant a workflow module is deployed under, how long a listener job stays
+locked for its worker, and how that worker polls. It reads all of that from
+`vanillabp.adapters.<id>.*`, which the
+[VanillaBP Camunda 8 adapter](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration) owns.
 Configure the cluster there, and the cockpit follows.
 
-The lock of its workers is `job-timeout`, asked at the workflow module respectively at the adapter,
-because one worker serves a job type across every process using it and a lock resolved per process would
-be several. `stream-enabled`, `poll-interval` and `request-timeout` are never set on a worker of the
-cockpit: the adapter puts them on the client it builds, every worker of that client inherits them, and an
-environment variable can still overrule them there. `stream-timeout` has no such client-wide setting, so
-the cockpit's workers read it from the adapter's configuration themselves. Either way, an application
-which tuned its adapter tuned the cockpit's workers with it.
+The lock of its workers is `job-timeout`. The cockpit asks for it at the workflow module, and at the
+adapter where the module says nothing. One worker serves a job type across every process which uses it,
+so a lock resolved per process would be several locks for one worker.
+
+`stream-enabled`, `poll-interval` and `request-timeout` are never set on a worker of the cockpit. The
+adapter puts them on the client it builds, every worker of that client inherits them, and an environment
+variable can still overrule them there. `stream-timeout` has no such setting on the client, so the
+cockpit's workers read it from the adapter's configuration themselves. Either way, an application which
+tuned its adapter tuned the cockpit's workers with it.
 
 `job-lease` decides for the cockpit's workers too. They lease their activations where the adapter leases
-its own, and they add no switch beside it, because two components leasing one job type with different
-answers starve each other. What that buys, and what it costs a rolling upgrade, is
+its own, and they have no switch of their own. Two components which lease one job type with different
+answers starve each other. What the lease buys, and what it costs a rolling upgrade, is explained in
 [When a report takes longer than its lock](Home#when-a-report-takes-longer-than-its-lock).
 
-There is one thing about your cluster the cockpit insists on, and the adapter insists on it too: it has to
-have secondary storage (`camunda.data.secondary-storage.type`). A report of an event is built from the
-listener job and needs nothing else, but `aggregateChanged` and `getUserTask` search that storage for the
-workflows and the tasks of a case, and the adapter asks it which case a called process belongs to.
+The cockpit insists on one thing about your cluster, and the adapter insists on it too. The cluster has
+to have secondary storage (`camunda.data.secondary-storage.type`). A report of an event is built from the
+listener job and needs nothing else. But `aggregateChanged` and `getUserTask` search that storage for
+the workflows and the tasks of a case, and the adapter asks it which case a called process belongs to.
 
 ## Where the reports go
 
-Exactly one transport is configured. Neither of them, or both, ends the boot with a message naming the
-keys of both.
+Configure exactly one transport. Neither of them, or both of them, ends the boot with a message naming
+the keys of both.
 
 These keys stand below `vanillabp.cockpit`.
 
@@ -94,12 +97,12 @@ These keys stand below `vanillabp.cockpit`.
 | `kafka.properties.<name>` | Any further producer setting, handed to the client unchanged |
 | `template-loader-path` | The directory the title templates are loaded from |
 
-The client-credentials flow configures its own connection, the way it did in version 1:
+The client-credentials flow configures its own connection, the way it did in version 1.
 `connect-timeout`, `read-timeout`, `verify-ssl`, `ssl-truststore-filename`, `ssl-truststore-password`
-and `proxy.*` below `rest.authentication.oauth` describe the way to the authorization server and
+and `proxy.*` below `rest.authentication.oauth` describe the way to the authorization server. They
 inherit nothing from `rest.*`.
 
-There is no key switching a request log on: the REST client logs through SLF4J, so set the logger
+No key switches a request log on. The REST client logs through SLF4J, so set the logger
 `io.vanillabp.cockpit.bpms.api.v1_1.BpmsApi` to `DEBUG` to see what is sent.
 
 ## What a workflow module tells the cockpit
@@ -125,8 +128,8 @@ and the log says so while the application starts.
 answers it at no level ends the boot. Write `by-application` where a `@WorkflowDetailsProvider` or
 `@UserTaskDetailsProvider` method of yours sets the initiator from what the workflow aggregate knows
 about the user, and `system` where the module knows no action a user causes. Camunda 8 cannot answer
-it for you: a listener job does not carry the user who started an instance and the searchable storage
-does not hold them either, so this adapter prefills nothing here. An application which answers the
+it for you. A listener job does not carry the user who started an instance, and the searchable storage
+does not hold that user either. So this adapter prefills nothing here. An application which answers the
 same way for all of its modules writes it once at `vanillabp.cockpit.initiator-source`.
 
 Four of these mean something for a single workflow as well, and one of them for a single user task.
@@ -165,7 +168,7 @@ vanillabp:
 | `workflows.<process>.user-tasks.<task>.cockpit.template-path` | The segment this user task contributes |
 | `workflows.<process>.cockpit.initiator-source` | Who names the initiator of this one workflow's reports |
 
-The module still says `i18n-languages` and `bpmn-description-language` itself; a workflow which
+The module still says `i18n-languages` and `bpmn-description-language` itself. A workflow which
 disagrees overrules it for its own reports. `initiator-source` works the same way, so a module whose
 cases are started by users can still say `system` for the one workflow a nightly job starts.
 
@@ -188,7 +191,7 @@ Every key not named here is the key it was, in the place it was. These are gone,
 
 Three keys are not version 1's. `vanillabp.cockpit.kafka.bootstrap-servers` and
 `vanillabp.cockpit.kafka.properties.*` are what version 1 took from `spring.kafka.bootstrap-servers`
-and `spring.kafka.producer.*`: the cockpit builds its own producer now, and does so on both platforms.
+and `spring.kafka.producer.*`. The cockpit now builds its own producer, on both platforms.
 `vanillabp.cockpit.process-engine-api.remembered-user-tasks` belongs to the cockpit's
 Process-Engine-API half and does nothing in an application running on Camunda 8.
 
@@ -199,7 +202,7 @@ Camunda 8 adapter's now:
 |---|---|
 | `use-tenants` | `vanillabp.adapters.<id>.name-clash-avoidance`, whose default `by-adapter` is what `use-tenants: true` was |
 | `tenant-id` | `vanillabp.adapters.<id>.tenant-id`; unset, the tenant is the workflow module id, as in version 1 |
-| `task-timeout` (per workflow module, per workflow, per task) | `vanillabp.adapters.<id>.job-timeout`, resolved at the same levels; the cockpit's workers ask it at the workflow module, one worker serving a job type across every process using it |
+| `task-timeout` (per workflow module, per workflow, per task) | `vanillabp.adapters.<id>.job-timeout`, resolved at the same levels; the cockpit's workers ask for it at the workflow module, because one worker serves a job type for every process which uses it |
 | `poll-interval` (same three levels) | `vanillabp.adapters.<id>.poll-interval`, per adapter rather than per workflow or task |
 | `poll-request-timeout` (same three levels) | `vanillabp.adapters.<id>.request-timeout`, per adapter |
 | `stream-enabled` (same three levels) | `vanillabp.adapters.<id>.stream-enabled`, per adapter |
@@ -208,13 +211,13 @@ Camunda 8 adapter's now:
 
 Those five worker keys were the cockpit's own copy of what the Camunda 8 adapter already configured. A
 worker of the cockpit is a worker on the same cluster, so it is opened the way the adapter opens its
-own. The three finer levels the four poll and stream keys had are gone with them: those settings
+own. The three finer levels the four poll and stream keys had are gone with them. Those settings
 describe a connection rather than a task, and the adapter keeps them per adapter id.
 
-Two things behave differently while they are spelled the same. The timeouts accept the number of
-milliseconds version 1 expected and the spelling both platforms use, and they keep version 1's defaults
-of 1.5 and 10 seconds. And every setting is read and validated while the application starts rather than
-when the first event arrives, so the log of the first boot is what you work from.
+Two things behave differently although they are spelled the same. The timeouts accept the number of
+milliseconds version 1 expected, and they accept the spelling both platforms use; their defaults are
+version 1's, 1.5 and 10 seconds. And every setting is read and checked while the application starts,
+rather than when the first event arrives, so the log of the first boot is what you work from.
 
 `workflow-visibility-timeout` said how long version 1 would keep asking the cluster for a workflow it had
 just been told about, inside the transaction of the caller. That key is gone, and so is that waiting.
@@ -225,7 +228,7 @@ not know the workflow.
 ### Where the cockpit still waits
 
 The cockpit still waits for the cluster in two places. Both wait for the cluster's secondary storage,
-which runs a little behind the engine. Both read the key of the same name of the Camunda 8 adapter,
+which runs a little behind the engine. Both read the Camunda 8 adapter's key of the same name,
 `vanillabp.adapters.<id>.workflow-visibility-timeout`. It is ten seconds by default, and zero switches the
 waiting off. The key belongs to the
 [VanillaBP Camunda 8 adapter](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#the-lag-of-the-query-api),

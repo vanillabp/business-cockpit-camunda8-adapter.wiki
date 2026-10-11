@@ -22,9 +22,9 @@ Version 1 lived in the cockpit repository as
 repository, which comes in a variant per platform and in a line per Camunda 8 minor, see
 [Getting started](Home#getting-started). Version 1 had no Quarkus variant at all.
 
-The version-1 adapter depended on VanillaBP 1's `spring-boot-support`, which is why it could only run
-inside a Spring Boot application and only next to VanillaBP's own Camunda 8 adapter of the same release.
-This one plugs into the VanillaBP core and depends on nothing of the sort.
+The version-1 adapter depended on VanillaBP 1's `spring-boot-support`. So it could only run inside a
+Spring Boot application, and only next to VanillaBP's own Camunda 8 adapter of the same release. This one
+plugs into the VanillaBP core and depends on nothing of the sort.
 
 ## The configuration
 
@@ -47,26 +47,26 @@ Those keys described workers on the same cluster the adapter already talks to. T
 below `vanillabp.adapters.<id>` are read instead, so an application which tuned its adapter has tuned
 the cockpit's workers with it. `workflow-visibility-timeout` is gone as a key of the cockpit, and so is
 the waiting it configured. The Camunda 8 adapter has a key of that name, and the two waits the cockpit
-still has read it. The [Configuration](Configuration#where-the-cockpit-still-waits) page says when they
-wait.
+still has read that key. The [Configuration](Configuration#where-the-cockpit-still-waits) page says
+when they wait.
 
-A key which is gone, `rest.log` and `rest.retry.*` among them, does nothing on Spring Boot where it
-is left standing, and on Quarkus it ends the build with a message naming it: that platform refuses a
-key below `vanillabp` which nothing reads. A workflow module which writes some of its keys and leaves
+A key which is gone, `rest.log` and `rest.retry.*` among them, does nothing on Spring Boot if you
+leave it standing. On Quarkus it ends the build with a message naming it, because that platform refuses
+a key below `vanillabp` which nothing reads. A workflow module which writes some of its keys and leaves
 the rest out ends the boot with a message naming every gap of the application.
 
 ## The first deployment produces a new process version
 
 Version 1 reported a started workflow from a `start` execution listener at the `bpmn:process`. That
 listener runs before the variables the workflow was started with exist, so it never learned which business
-case the workflow was about; version 1 filled that gap from a Kafka topic and from a table of its own.
-Version 2 puts an `end` execution listener on every start event of the process instead, which runs once
-the variables are there, and keeps the `end` listener at the process.
+case the workflow was about. Version 1 filled that gap from a Kafka topic and from a table of its own.
+Version 2 puts an `end` execution listener on every start event of the process instead, and that listener
+runs once the variables are there. The `end` listener at the process stays where it was.
 
 What is unchanged byte for byte are the cockpit's OWN three task listeners of a user task: their type,
 their zero retries and where they sit among the listeners the task already carries. That is what this
 repository promises and what its tests measure. What VanillaBP's own Camunda 8 adapter writes into a
-model is that adapter's business and its own upgrade notes; this page says nothing about it.
+model is that adapter's business, and its own upgrade notes cover it. This page says nothing about it.
 
 The start events are the difference the cockpit makes, so the model your application deploys after the
 upgrade differs from the one the cluster holds, and Camunda stores it as a new process version.
@@ -79,7 +79,8 @@ What that means:
 - a workflow started after the upgrade runs on the new version and reports its start with the business
   case it belongs to;
 - `@WorkflowTask` methods bound to a process version through a version tag are the Camunda 8 adapter's
-  business and are unaffected by this - the new version carries the same tag as the one it was built from.
+  business, and nothing here touches them: the new version carries the same tag as the one it was built
+  from.
 
 There is nothing to do about it beyond expecting it. A deployment which does NOT produce a new version
 after the upgrade means the models never reached the cluster.
@@ -96,35 +97,36 @@ to the 8.10 build pays for both differences in one deployment. One which moves f
 Nothing is lost when the cockpit server is down. Version 1 sent its reports after the transaction
 committed and forgot them when the send failed. A report is now an outbox entry written together with the
 work which caused it, retried until the server takes it. What you see of that is a report arriving later
-than it used to, and a burst of changes to one task arriving as one report - carrying the newest of them,
-and carrying what your case said at that moment rather than what it says when the server comes back.
+than it used to, and a burst of changes to one task arriving as one report. That report carries the newest of
+the changes, and what your case said at that moment, not what it says when the server comes back.
 
 A listener job is completed after the report was written, not after it was sent. The details provider runs
-inside that job in both versions, so a provider which throws raises an incident and holds the user task
-from appearing, exactly as in version 1. What changed is what comes after: the finished report goes into
-an outbox entry, and sending it is the outbox's business, so a cockpit server which is down costs you
-nothing and a provider which is broken costs you an incident you can see.
+inside that job in both versions. So a provider which throws raises an incident and keeps the user task
+from appearing, as it did in version 1. What changed is what comes after. The finished report goes into
+an outbox entry, and sending it is the outbox's job. A cockpit server which is down costs you nothing,
+and a provider which is broken costs you an incident you can see.
 
 `aggregateChanged` does not wait for the cluster any more. Version 1 asked the cluster over and over,
 inside the caller's transaction, until `workflow-visibility-timeout` was used up. Version 2 does not read
-the cluster in the caller's transaction at all. Where it cannot build the report from what VanillaBP wrote
-down, it builds it when the outbox sends the entry, and it tries again there while the cluster does not
-know the workflow or the task yet. `getUserTask` still answers right away, so shortly after a start its
-answer can be empty. The [home page](Home#what-it-reads-back) has the details.
+the cluster in the caller's transaction at all. Sometimes it cannot build the report from what VanillaBP
+wrote down. Then it builds the report when the outbox sends the entry, and tries again there while the
+cluster does not know the workflow or the task yet. `getUserTask` still answers right away, so its answer
+can be empty shortly after a start. The [home page](Home#what-it-reads-back) has the details.
 
 The cockpit still waits for the cluster in two places, but not for what version 1 waited for. Both
-read the Camunda 8 adapter's `vanillabp.adapters.<id>.workflow-visibility-timeout`, ten seconds by
-default and zero for no waiting at all. On line 8.8 a listener job asks the cluster for the root of its
+read the Camunda 8 adapter's `vanillabp.adapters.<id>.workflow-visibility-timeout`. It is ten seconds by
+default, and zero means no waiting at all. On line 8.8 a listener job asks the cluster for the root of its
 call hierarchy, because the job does not name it. On every line a called process which shares its
-workflow aggregate with another process asks for the chain of calls above it. Neither wait sits in the
+workflow aggregate with another process asks for the chain of calls above it. Neither wait happens in the
 transaction of `aggregateChanged`. The [Configuration](Configuration#where-the-cockpit-still-waits) page
 says when each one waits.
 
 The `version` attribute of `@UserTaskDetailsProvider` is read now. Version 1 documented it and never
-looked at it, so a method carrying it ran for every version of your model. It selects the method now, and
-`@WorkflowDetailsProvider` has the same attribute. A method which carries no version keeps running for
-every version, which is what an application upgrading from version 1 has. Which versions Camunda 8
-delivers, and what a range may name, is on the [home page](Home#which-version-of-your-model-a-report-is-about).
+looked at it, so a method carrying it ran for every version of your model. Now it selects the method, and
+`@WorkflowDetailsProvider` has the same attribute. A method which carries no version still runs for
+every version, and that is what the methods of an application coming from version 1 look like. Which
+versions Camunda 8 delivers, and what a range may name, is on the
+[home page](Home#which-version-of-your-model-a-report-is-about).
 
 Event ids are stable. An event carries the key of the listener job it came from, so the same cluster event
 reported twice is recognizable as one.
@@ -133,10 +135,10 @@ reported twice is recognizable as one.
 inject it whether it used it or not. It is injected only where it is used now.
 
 A `@TaskParam` parameter of a details provider receives the value of its process variable. The listener
-job of a user task carries only the variables the details providers of that task read, and not all
-variables of the workflow. A report of a change you report with `aggregateChanged`, and the answer of
-`getUserTask`, are built without the listener job. There the cockpit reads the same variables from the
-cluster's searchable storage, so the parameter gets the same value. The
+job of a user task carries only the variables which the details providers of that task read, not all
+variables of the workflow. A change you report with `aggregateChanged` and the answer of `getUserTask`
+are built without a listener job. There the cockpit reads the same variables from the cluster's
+searchable storage, so the parameter gets the same value. The
 [home page](Home#what-each-of-them-reports) has the details.
 [(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#28-a-report-built-from-the-storage-reads-the-same-variables-as-a-listener-job)
 
@@ -148,7 +150,7 @@ exporter to install and no topic to consume. The Kafka TRANSPORT to the cockpit 
 still configured under `kafka.*`.
 
 The cockpit's own tables are gone. Version 1 kept its own record of the deployments and of the process
-instances it had seen; what the cockpit needs is read from the cluster when it is needed, and what has to
+instances it had seen. What the cockpit needs is read from the cluster when it is needed, and what has to
 survive a crash is the outbox entry VanillaBP already writes.
 
 `group-hierarchy-bean-name` pointed at a bean which built the group hierarchy. The hierarchy is

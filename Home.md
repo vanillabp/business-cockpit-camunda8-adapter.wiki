@@ -565,6 +565,15 @@ not written the process definition of that record yet. It is then served by a me
 version, and a method which names one is passed over. Whether a version lies inside a range is not
 something VanillaBP guesses.
 
+A user task of a called process carries the version of the called process, which is the version its
+job names, and not the one of its caller. The task belongs to that model, so its providers are picked by
+that model's version.
+
+While your application starts, this adapter names every user task of a model it wires to the cockpit.
+VanillaBP then holds the providers of each task against the version the cluster gave the model. If a task
+has providers and none of them covers that version, the start ends and the message says which provider to
+change.
+
 ## Supported cluster versions
 
 A build of this adapter is compiled against the Camunda client its release line pins, and Camunda

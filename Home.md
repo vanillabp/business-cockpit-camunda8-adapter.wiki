@@ -332,7 +332,7 @@ job carries only the variables its worker asked for. So the worker of a user tas
 the details providers of that task read with `@TaskParam`, besides the workflow aggregate's id. VanillaBP
 names them per BPMN process, so a provider of another process which uses the same element id adds
 nothing.
-[(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#27-vanillabp-names-the-variables-per-workflow-module-and-bpmn-process---extended-by-decision-28)
+[(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#26-a-listener-job-carries-what-the-details-providers-read)
 The worker does not ask for the other variables of the workflow. The `@MultiInstanceIndex`,
 `@MultiInstanceTotal` and `@MultiInstanceElement` parameters of a provider receive the round of the
 task the same way, as a `@WorkflowTask` method would.
@@ -347,7 +347,7 @@ the task is in no multi-instance element, and no call activity names its process
 
 The cluster's exporter may write a task to the storage a little before its variables. A report built in
 that moment carries fewer values. The cockpit does not wait for them, because the storage does not say
-when the variables of a task are complete. [(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#28-a-report-built-from-the-storage-reads-the-same-variables-as-a-listener-job)
+when the variables of a task are complete. [(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#26-a-listener-job-carries-what-the-details-providers-read)
 
 ### What it reads back
 

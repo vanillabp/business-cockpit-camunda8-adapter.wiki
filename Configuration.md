@@ -260,7 +260,7 @@ the key to zero where a transition must not wait. Then the cockpit asks once and
 gets. Why line 8.8 pays more is
 [decision 7](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#7-a-line-differs-in-what-it-costs-not-in-what-it-reports---where-the-business-id-is-read-from-superseded-by-decision-8).
 Why a called process may be a case of its own is
-[decision 30](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#30-a-called-process-with-a-workflow-aggregate-of-its-own-is-a-case-of-its-own).
+[decision 3](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#3-a-called-process-is-a-step-where-it-shares-the-callers-aggregate-and-a-case-of-its-own-where-it-does-not).
 The lines are listed in the
 [README](https://github.com/vanillabp/businesscockpit-camunda8-adapter#release-lines) of the repository.
 

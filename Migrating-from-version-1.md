@@ -140,7 +140,7 @@ variables of the workflow. A change you report with `aggregateChanged` and the a
 are built without a listener job. There the cockpit reads the same variables from the cluster's
 searchable storage, so the parameter gets the same value. The
 [home page](Home#what-each-of-them-reports) has the details.
-[(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#28-a-report-built-from-the-storage-reads-the-same-variables-as-a-listener-job)
+[(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#26-a-listener-job-carries-what-the-details-providers-read)
 
 ## What is gone
 

@@ -112,7 +112,7 @@ These stand below `vanillabp.workflow-modules.<moduleId>.cockpit`, because that 
 | Key | What it is |
 |---|---|
 | `workflow-module-uri` | Where the module answers the cockpit's provider APIs |
-| `ui-uri-type` | `EXTERNAL` or `WEBPACK_MF_REACT` |
+| `ui-uri-type` | A name agreed with your cockpit user interface; VanillaBP knows none |
 | `ui-uri-path` | Where the module's forms are served from |
 | `i18n-languages` | The languages titles are reported in, written as a list |
 | `bpmn-description-language` | The language the names in the BPMN files are written in; mandatory without templates |

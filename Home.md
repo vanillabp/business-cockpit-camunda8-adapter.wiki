@@ -31,6 +31,9 @@ adds what a user of the Camunda 8 half has to know:
 1. [When a report takes longer than its lock](#when-a-report-takes-longer-than-its-lock)<br>
    What the cluster does with a report which outlives the lock of its listener job, what a
    lease costs a rolling upgrade, and what a details provider which never returns takes with it.
+1. [When somebody suspends a workflow](#when-somebody-suspends-a-workflow)<br>
+   How the cockpit finds a suspended workflow on Camunda 8.10, how late it shows it, and who it names
+   as the person who did it.
 1. [Which version of your model a report is about](#which-version-of-your-model-a-report-is-about)<br>
    What Camunda 8 delivers as the version, and how the `version` attribute of a details provider
    is matched against it.
@@ -532,6 +535,52 @@ transition, and a provider which throws already gets one. So a limit chosen for 
 slow answer into that incident at a moment nobody picked. The moment is yours, because you
 know the call your provider makes and what giving up on it costs. So give that call a limit of its
 own, inside your provider.
+
+## When somebody suspends a workflow
+
+A Camunda 8.10 cluster can suspend a workflow, in Operate or over REST. While it is suspended, nobody can
+complete one of its tasks. The cluster tells nobody about it: no listener runs, and no job is created. A
+resumption is just as silent. So this adapter asks the cluster, once an hour by default:
+
+```mermaid
+sequenceDiagram
+    participant A as Cockpit adapter
+    participant C as Camunda 8.10 cluster
+    participant S as Cockpit server
+    A->>C: which instances are suspended? (one search)
+    C-->>A: the suspended instances
+    Note over A: compare with the last answer
+    A->>C: the instances which left: running or ended? (one search)
+    A->>C: open tasks, aggregate ids, audit log (one search each)
+    A->>S: suspended or activated, per workflow and per task
+```
+
+A check in which nothing changed is one search per cluster and tenant. Only where something changed do
+the other searches follow, and each of them asks about all changed workflows at once. Set the interval
+with `vanillabp.adapters.<id>.cockpit.suspension-check-interval`, see
+[Configuration](Configuration#how-often-the-cockpit-asks-about-suspended-workflows).
+
+What you see in the cockpit:
+
+- A suspended workflow shows its tasks as suspended at most one interval later, and a resumed one shows
+  them as open again at most one interval later. The moment shown for a suspension is the moment the
+  cluster suspended the workflow.
+- Only the workflow which was suspended itself. A workflow started by a call activity is not suspended
+  with its caller, and its tasks stay open. A suspended called workflow which is a step of another case
+  marks its own tasks, and the case above it stays as it is.
+- Who did it comes from the cluster's audit log. The cockpit shows it as `suspendedBy`. The audit log
+  is on by default, but it has entries only for requests which were authenticated. A cluster whose API
+  is unprotected writes none, and then the cockpit names nobody.
+- A workflow cancelled while it was suspended keeps the mark after its end, as the cockpit decided.
+- An application which restarts reports every suspended workflow again, which the cockpit takes as a
+  repetition. It also reads the audit log of the last day, so a resumption during the restart is found.
+- Every node of your application runs the check. The cockpit takes a second report as a repetition.
+
+The cockpit does not hear of a suspension at the moment somebody tries to complete a task of it. The
+Camunda 8 adapter refuses that call with `WorkflowSuspendedException`, and your application gets it.
+Catch it where a user completes a task, and tell the user to try again after the workflow is resumed.
+
+Clusters of 8.8 and 8.9 cannot suspend a workflow, and a build of those lines asks nothing.
 
 ## Which version of your model a report is about
 

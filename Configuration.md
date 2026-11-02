@@ -4,7 +4,8 @@ and what changed against version 1.
 1. [Where the keys live](#where-the-keys-live)<br>
    The four sections the cockpit is configured in, and which of them wins.
 1. [What the Camunda 8 half reads](#what-the-camunda-8-half-reads)<br>
-   The keys of the cluster it listens to, all of them the adapter's own.
+   The keys of the cluster it listens to, which are the adapter's own, and the one key which asks
+   about suspended workflows.
 1. [Where the reports go](#where-the-reports-go)<br>
    The cockpit server's address, or the Kafka brokers, and the templates.
 1. [What a workflow module tells the cockpit](#what-a-workflow-module-tells-the-cockpit)<br>
@@ -41,7 +42,8 @@ application itself writes.
 
 ## What the Camunda 8 half reads
 
-The Camunda 8 half of the cockpit adds no key of its own. It has to know a few things about a cluster:
+The Camunda 8 half of the cockpit adds one key of its own, which is described
+[below](#how-often-the-cockpit-asks-about-suspended-workflows). It has to know a few things about a cluster:
 where that cluster is, which tenant a workflow module is deployed under, how long a listener job stays
 locked for its worker, and how that worker polls. It reads all of that from
 `vanillabp.adapters.<id>.*`, which the
@@ -67,6 +69,27 @@ The cockpit insists on one thing about your cluster, and the adapter insists on 
 to have secondary storage (`camunda.data.secondary-storage.type`). A report of an event is built from the
 listener job and needs nothing else. But `aggregateChanged` and `getUserTask` search that storage for
 the workflows and the tasks of a case, and the adapter asks it which case a called process belongs to.
+
+### How often the cockpit asks about suspended workflows
+
+```yaml
+vanillabp:
+  adapters:
+    c8:
+      cockpit:
+        suspension-check-interval: PT1H
+```
+
+A Camunda 8.10 cluster tells nobody that a workflow was suspended or resumed, so the cockpit asks it.
+`suspension-check-interval` says how often, one hour by default. Write it as ISO-8601 (`PT30M`) or with a
+unit (`30m`, `90s`). `0` switches the check off, and then a suspended workflow keeps showing its tasks as
+open. The key stands at the adapter id, because the cockpit asks each cluster on its own. A `cockpit`
+section at an adapter id which is not of type `camunda8` ends the start, and so does a value which is no
+span of time. What the check asks and what it reports is described in
+[When somebody suspends a workflow](Home#when-somebody-suspends-a-workflow).
+
+The key is read on both platforms. An IDE does not offer it, because the Spring Boot metadata cannot
+describe a key below an adapter id.
 
 ## Where the reports go
 

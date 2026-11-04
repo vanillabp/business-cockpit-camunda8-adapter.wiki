@@ -563,8 +563,9 @@ with `vanillabp.adapters.<id>.cockpit.suspension-check-interval`, see
 What you see in the cockpit:
 
 - A suspended workflow shows its tasks as suspended at most one interval later, and a resumed one shows
-  them as open again at most one interval later. The moment shown for a suspension is the moment the
-  cluster suspended the workflow.
+  them as open again at most one interval later. A suspension your application runs into is shown at
+  once, see below. The moment shown for a suspension is the moment the cluster suspended the
+  workflow.
 - Only the workflow which was suspended itself. A workflow started by a call activity is not suspended
   with its caller, and its tasks stay open. A suspended called workflow which is a step of another case
   marks its own tasks, and the case above it stays as it is.
@@ -576,9 +577,23 @@ What you see in the cockpit:
   repetition. It also reads the audit log of the last day, so a resumption during the restart is found.
 - Every node of your application runs the check. The cockpit takes a second report as a repetition.
 
-The cockpit does not hear of a suspension at the moment somebody tries to complete a task of it. The
-Camunda 8 adapter refuses that call with `WorkflowSuspendedException`, and your application gets it.
-Catch it where a user completes a task, and tell the user to try again after the workflow is resumed.
+The cockpit does not have to wait for the next check when your application runs into a suspended
+workflow. Say a user completes a task of it. The cluster answers with `409`, and the Camunda 8 adapter
+refuses the call with `WorkflowSuspendedException`. Before it does, VanillaBP tells this adapter through
+`ExtensionWiringService#workflowFoundSuspended`. The cockpit adapter then reads that one workflow and
+reports it at once, in the same way as the check:
+
+- The report has the same event id as the one the hourly check would send. So the next check sends
+  nothing new, and the cockpit takes a second report as a repetition.
+- A workflow the adapter already knows as suspended (from the last check or an earlier report, kept in
+  `suspendedBefore`) is not read again. A waiting outbox entry runs into the same workflow every 30
+  seconds, and only the first time costs a search.
+- If the workflow runs again by the time the adapter reads it, nothing is reported.
+- It also works with `suspension-check-interval: 0`. Then a suspension your application runs into is
+  still shown, but a resumption never is.
+
+Your application still gets the `WorkflowSuspendedException`. Catch it where a user completes a task,
+and tell the user to try again after the workflow is resumed.
 
 Clusters of 8.8 and 8.9 cannot suspend a workflow, and a build of those lines asks nothing.
 

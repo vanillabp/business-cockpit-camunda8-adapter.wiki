@@ -83,9 +83,10 @@ vanillabp:
 A Camunda 8.10 cluster tells nobody that a workflow was suspended or resumed, so the cockpit asks it.
 `suspension-check-interval` says how often, one hour by default. Write it as ISO-8601 (`PT30M`) or with a
 unit (`30m`, `90s`). `0` switches the check off, and then a suspended workflow keeps showing its tasks as
-open. The key stands at the adapter id, because the cockpit asks each cluster on its own. A `cockpit`
-section at an adapter id which is not of type `camunda8` ends the start, and so does a value which is no
-span of time. What the check asks and what it reports is described in
+open. Only a suspension your application runs into is still shown at once, and a resumption never is.
+The key stands at the adapter id, because the cockpit asks each cluster on its own. A `cockpit` section
+at an adapter id which is not of type `camunda8` ends the start, and so does a value which is no span
+of time. What the check asks and what it reports is described in
 [When somebody suspends a workflow](Home#when-somebody-suspends-a-workflow).
 
 The key is read on both platforms. An IDE does not offer it, because the Spring Boot metadata cannot

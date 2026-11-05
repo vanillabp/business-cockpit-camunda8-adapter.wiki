@@ -282,11 +282,11 @@ They also happen when a report is built from the storage. That is when the outbo
 reported, and when `getUserTask` answers. They never happen in the transaction of `aggregateChanged`. Set
 the key to zero where a transition must not wait. Then the cockpit asks once and takes the answer it
 gets. Why line 8.8 pays more is
-[decision 7](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#7-a-line-differs-in-what-it-costs-not-in-what-it-reports---where-the-business-id-is-read-from-superseded-by-decision-8).
+[decision 7](https://github.com/vanillabp/business-cockpit-camunda8-adapter/blob/main/DECISIONS.md#7-a-line-differs-in-what-it-costs-not-in-what-it-reports---where-the-business-id-is-read-from-superseded-by-decision-8).
 Why a called process may be a case of its own is
-[decision 3](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#3-a-called-process-is-a-step-where-it-shares-the-callers-aggregate-and-a-case-of-its-own-where-it-does-not).
+[decision 3](https://github.com/vanillabp/business-cockpit-camunda8-adapter/blob/main/DECISIONS.md#3-a-called-process-is-a-step-where-it-shares-the-callers-aggregate-and-a-case-of-its-own-where-it-does-not).
 The lines are listed in the
-[README](https://github.com/vanillabp/businesscockpit-camunda8-adapter#release-lines) of the repository.
+[README](https://github.com/vanillabp/business-cockpit-camunda8-adapter#release-lines) of the repository.
 
 What else changes for an application coming from version 1 is on
 [Migrating from Version 1](Migrating-from-version-1).

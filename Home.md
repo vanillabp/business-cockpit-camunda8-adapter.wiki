@@ -63,7 +63,7 @@ line of the adapter you run and let [Renovate](https://docs.renovatebot.com/) ke
 
 ```json
 {
-  "extends": ["github>vanillabp/businesscockpit-camunda8-adapter//renovate/camunda8-lines.json"]
+  "extends": ["github>vanillabp/business-cockpit-camunda8-adapter//renovate/camunda8-lines.json"]
 }
 ```
 
@@ -215,7 +215,7 @@ Every other process gets no listener and is never reported. There are two kinds:
 A listener without retries whose job nobody serves would stop such a workflow where it sits, and there is
 no business case to report for it either. Whether a process is claimed is VanillaBP's answer, and the
 adapter asks for it rather than working it out itself.
-[(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#25-only-a-process-a-workflow-service-claims-gets-listeners-and-vanillabp-says-which-those-are---extends-decision-5)
+[(why)](https://github.com/vanillabp/business-cockpit-camunda8-adapter/blob/main/DECISIONS.md#25-only-a-process-a-workflow-service-claims-gets-listeners-and-vanillabp-says-which-those-are---extends-decision-5)
 
 ### What each of them reports
 
@@ -336,7 +336,7 @@ job carries only the variables its worker asked for. So the worker of a user tas
 the details providers of that task read with `@TaskParam`, besides the workflow aggregate's id. VanillaBP
 names them per BPMN process, so a provider of another process which uses the same element id adds
 nothing.
-[(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#26-a-listener-job-carries-what-the-details-providers-read)
+[(why)](https://github.com/vanillabp/business-cockpit-camunda8-adapter/blob/main/DECISIONS.md#26-a-listener-job-carries-what-the-details-providers-read)
 The worker does not ask for the other variables of the workflow. The `@MultiInstanceIndex`,
 `@MultiInstanceTotal` and `@MultiInstanceElement` parameters of a provider receive the round of the
 task the same way, as a `@WorkflowTask` method would.
@@ -351,7 +351,7 @@ the task is in no multi-instance element, and no call activity names its process
 
 The cluster's exporter may write a task to the storage a little before its variables. A report built in
 that moment carries fewer values. The cockpit does not wait for them, because the storage does not say
-when the variables of a task are complete. [(why)](https://github.com/vanillabp/businesscockpit-camunda8-adapter/blob/main/DECISIONS.md#26-a-listener-job-carries-what-the-details-providers-read)
+when the variables of a task are complete. [(why)](https://github.com/vanillabp/business-cockpit-camunda8-adapter/blob/main/DECISIONS.md#26-a-listener-job-carries-what-the-details-providers-read)
 
 ### What it reads back
 
@@ -645,4 +645,4 @@ change.
 A build of this adapter is compiled against the Camunda client its release line pins, and Camunda
 promises a client against clusters of its own version and newer. The client is therefore the lowest cluster
 version a line accepts. The lines and their clients are listed in the
-[README](https://github.com/vanillabp/businesscockpit-camunda8-adapter#release-lines) of the repository.
+[README](https://github.com/vanillabp/business-cockpit-camunda8-adapter#release-lines) of the repository.

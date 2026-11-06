@@ -47,7 +47,7 @@ The Camunda 8 half of the cockpit adds one key of its own, which is described
 where that cluster is, which tenant a workflow module is deployed under, how long a listener job stays
 locked for its worker, and how that worker polls. It reads all of that from
 `vanillabp.adapters.<id>.*`, which the
-[VanillaBP Camunda 8 adapter](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration) owns.
+[VanillaBP Camunda 8 adapter](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration) owns.
 Configure the cluster there, and the cockpit follows.
 
 The lock of its workers is `job-timeout`. The cockpit asks for it at the workflow module, and at the
@@ -255,7 +255,7 @@ The cockpit still waits for the cluster in two places. Both wait for the cluster
 which runs a little behind the engine. Both read the Camunda 8 adapter's key of the same name,
 `vanillabp.adapters.<id>.workflow-visibility-timeout`. It is ten seconds by default, and zero switches the
 waiting off. The key belongs to the
-[VanillaBP Camunda 8 adapter](https://github.com/camunda-community-hub/vanillabp-camunda8-adapter/wiki/Configuration#the-lag-of-the-query-api),
+[VanillaBP Camunda 8 adapter](https://github.com/vanillabp/camunda8-adapter/wiki/Configuration#the-lag-of-the-query-api),
 which waits that long for the same storage. So you set it once, for both.
 
 | Line | When it waits | What it waits for |

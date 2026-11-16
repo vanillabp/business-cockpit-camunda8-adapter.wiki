@@ -67,9 +67,10 @@ line of the adapter you run and let [Renovate](https://docs.renovatebot.com/) ke
 }
 ```
 
-Every line has a snapshot of its own: `0.9.0-8.8-SNAPSHOT`, `0.9.0-8.9-SNAPSHOT` and
-`0.9.0-8.10-SNAPSHOT`. So you can try your line before it is released. The versions below are the
-snapshot of the current GA line. A release carries its line as well, for example `0.9.0-8.9`.
+A release carries its line, for example `1.0.0-8.9`. The versions below are the release 1.0.0 of the
+current GA line. Every line has a snapshot of its own as well, built from `main`, so you can try your
+line before it is released. Until 1.0.0 is out, take that snapshot: the version of the pom on `main`,
+followed by the line, for example `-8.10-SNAPSHOT`.
 
 8.10 is the current GA line. Camunda released `8.10.0` on 2026-09-29, and a build without a profile
 is this line. 8.8 and 8.9 are bugfix lines: they take fixes, and nothing which needs a newer
@@ -84,7 +85,7 @@ One dependency; it pulls in the platform-neutral half of the cockpit adapter:
 <dependency>
   <groupId>io.vanillabp.businesscockpit</groupId>
   <artifactId>businesscockpit-camunda8-adapter-spring-boot</artifactId>
-  <version>0.9.0-8.10-SNAPSHOT</version>
+  <version>1.0.0-8.10</version>
 </dependency>
 ```
 
@@ -96,7 +97,7 @@ The same one dependency; it is a Quarkus extension and it brings the neutral hal
 <dependency>
   <groupId>io.vanillabp.businesscockpit</groupId>
   <artifactId>businesscockpit-camunda8-adapter-quarkus</artifactId>
-  <version>0.9.0-8.10-SNAPSHOT</version>
+  <version>1.0.0-8.10</version>
 </dependency>
 ```
 

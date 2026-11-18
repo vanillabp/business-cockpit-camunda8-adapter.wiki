@@ -641,6 +641,31 @@ and tell the user to try again after the workflow is resumed.
 
 Clusters of 8.8 and 8.9 cannot suspend a workflow, and a build of those lines asks nothing.
 
+## A workflow moved off a user task a job worker serves
+
+VanillaBP's Camunda 8 adapter serves Camunda user tasks (`zeebe:userTask`) only. A version of your
+process which the cluster already holds may still have a user task which a job worker serves. Where
+workflows still run on such a version, the start warns, and the warning names a way out in two steps
+in Camunda Operate:
+
+1. Migrate the process instance to a newer version which uses a Camunda user task.
+2. For an instance which already stands at that user task, use "Modify instance": cancel the token in
+   the user task and add a new one at the same user task.
+
+Both steps matter for the cockpit too. Measured against `camunda/camunda:8.10.9`:
+
+- The migration creates the Camunda user task, but runs none of its `creating` listeners. So the
+  cockpit does not show the task after the first step, and VanillaBP does not know it either.
+- The modification ends that task without running its `canceling` listeners, and creates a new task.
+  The new task runs its `creating` listeners, the cockpit's among them. So the cockpit shows the task
+  after the second step, like any other.
+
+Between the two steps the task is only in the cluster. If your application reports a change of the
+workflow aggregate in that time and VanillaBP knows no open task of it, the cockpit finds the task by
+a search and shows it. The modification then ends that task without a word, so the cockpit would keep
+showing it. Do the second step right after the first, and before anybody works on the workflow.
+[(why)](https://github.com/vanillabp/business-cockpit-camunda8-adapter/blob/main/DECISIONS.md#39-a-user-task-which-a-migration-creates-is-reported-once-the-modification-after-it-runs)
+
 ## Which version of your model a report is about
 
 Every report this adapter writes names the version of the deployed BPMN process it is about. The cockpit

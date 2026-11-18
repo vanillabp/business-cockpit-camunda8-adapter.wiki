@@ -216,13 +216,19 @@ cockpit:
 | every start event of the process | `zeebe:executionListener` | `end` | `io.vanillabp.businesscockpit:<bpmn process id>` |
 | the process itself | `zeebe:executionListener` | `end`, and `cancel` from 8.10 on | `io.vanillabp.businesscockpit:<bpmn process id>` |
 
-All of them carry `retries="0"`. A report which cannot be written is a defect somebody has to look at, and
-an incident is how a cluster says so; completing the job anyway would let the workflow run on while the
-cockpit loses the event.
+All of them carry `retries="1"`. That one retry is only for a delivery the gateway lost. Sometimes a
+gateway cannot hand an activated job to the worker which asked for it. It then gives the job back to the
+cluster with the retries the job had. A job with none would become an incident before the cockpit saw it,
+and a user task would stay in `CREATING`. With one retry the job is simply handed out again.
 
-The task listeners are byte-for-byte what Version 1 wrote, down to where they are inserted among the
-listeners already on the task. The listener at the start event is new, and it is the reason a Version 1
-application deploys a new process version once, which
+A report which fails does not use that retry. The worker fails its job with no retries left, so the cluster
+raises an incident at once and never repeats the report on its own. A report which cannot be written is a
+defect somebody has to look at, and an incident is how a cluster says so. Completing the job anyway would
+let the workflow run on while the cockpit loses the event.
+
+The task listeners are what Version 1 wrote, down to where they are inserted among the listeners already
+on the task. Only their retries differ: Version 1 wrote none. The listener at the start event is new, and
+it is the reason a Version 1 application deploys a new process version once, which
 [Migrating from Version 1](Migrating-from-version-1) describes.
 
 The `cancel` listener is the second reason, and only a build of the 8.10 line writes it. Camunda 8 gained
@@ -250,7 +256,7 @@ Every other process gets no listener and is never reported. There are two kinds:
   [a process somebody else serves](https://github.com/vanillabp/adapter-platform-integration/wiki/Workflow-tasks#a-process-somebody-else-serves).
 - A process somebody deployed to the cluster without VanillaBP. This adapter never sees its model.
 
-A listener without retries whose job nobody serves would stop such a workflow where it sits, and there is
+A listener whose job nobody serves would stop such a workflow where it sits, and there is
 no business case to report for it either. Whether a process is claimed is VanillaBP's answer, and the
 adapter asks for it rather than working it out itself.
 [(why)](https://github.com/vanillabp/business-cockpit-camunda8-adapter/blob/main/DECISIONS.md#25-only-a-process-a-workflow-service-claims-gets-listeners-and-vanillabp-says-which-those-are---extends-decision-5)
@@ -281,7 +287,7 @@ names come from the model this adapter deployed itself. The cluster is not asked
 
 Your details provider runs there too, inside the listener job. The transition waits for it, so a provider
 which takes a second makes the user task appear a second later. And a provider which throws fails the job,
-which raises an incident, because the listener carries no retries. That is meant. A report is only read,
+which raises an incident, because the job is failed with no retries left. That is meant. A report is only read,
 but what is read has to be right, and a defect which repetitions hide is a defect nobody fixes.
 
 The way to the cockpit server is the other half, and it stays quiet. It runs over the outbox, so a cockpit

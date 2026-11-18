@@ -63,10 +63,12 @@ case the workflow was about. Version 1 filled that gap from a Kafka topic and fr
 Version 2 puts an `end` execution listener on every start event of the process instead, and that listener
 runs once the variables are there. The `end` listener at the process stays where it was.
 
-What is unchanged byte for byte are the cockpit's OWN three task listeners of a user task: their type,
-their zero retries and where they sit among the listeners the task already carries. That is what this
-repository promises and what its tests measure. What VanillaBP's own Camunda 8 adapter writes into a
-model is that adapter's business, and its own upgrade notes cover it. This page says nothing about it.
+What is unchanged are the cockpit's OWN three task listeners of a user task: their type and where they
+sit among the listeners the task already carries. That is what this repository promises and what its
+tests measure. Their retries changed. Version 1 wrote none, and Version 2 writes one, which is only used
+when a gateway lost the delivery of a job. A report which fails still raises an incident at once. What
+VanillaBP's own Camunda 8 adapter writes into a model is that adapter's business, and its own upgrade
+notes cover it. This page says nothing about it.
 
 The start events are the difference the cockpit makes, so the model your application deploys after the
 upgrade differs from the one the cluster holds, and Camunda stores it as a new process version.

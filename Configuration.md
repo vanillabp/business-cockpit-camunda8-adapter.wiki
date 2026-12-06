@@ -81,13 +81,22 @@ vanillabp:
 ```
 
 A Camunda 8.10 cluster tells nobody that a workflow was suspended or resumed, so the cockpit asks it.
-`suspension-check-interval` says how often, one hour by default. Write it as ISO-8601 (`PT30M`) or with a
-unit (`30m`, `90s`). `0` switches the check off, and then a suspended workflow keeps showing its tasks as
+`suspension-check-interval` says how often, one hour by default. Write it as an ISO-8601 duration, such
+as `PT30M`. `PT0S` switches the check off, and then a suspended workflow keeps showing its tasks as
 open. Only a suspension your application runs into is still shown at once, and a resumption never is.
 The key stands at the adapter id, because the cockpit asks each cluster on its own. Written below a
 workflow module, a workflow or a task, it ends the start, and the message names the key at the adapter.
-A `cockpit` section at an adapter id which is not of type `camunda8` ends the start, and so does a value
-which is no span of time. What the check asks and what it reports is described in
+A `cockpit` section at an adapter id which is not of type `camunda8` ends the start.
+
+A value in any other form also ends the start: a bare number, a short form such as `30m`, a bare `0` or a
+negative value. Spring Boot would read a bare number as milliseconds and Quarkus as seconds, so it is read
+as neither. The message names the key and the ISO form of what you probably meant:
+
+```
+'vanillabp.adapters.c8.cockpit.suspension-check-interval' is 3600000, a number without a unit. Spring Boot would read it as milliseconds and Quarkus as seconds, so it is read as neither. Write an ISO-8601 duration: 'PT1H' if you meant 3600000 milliseconds.
+```
+
+`1h` gets `PT1H` the same way, and `0` gets a message which names `PT0S`. What the check asks and what it reports is described in
 [When somebody suspends a workflow](Home#when-somebody-suspends-a-workflow).
 
 The key is read on both platforms. An IDE does not offer it, because the Spring Boot metadata cannot
@@ -110,7 +119,7 @@ These keys stand below `vanillabp.cockpit`.
 | `rest.authentication.oauth.base-url` | Where tokens are issued, and with it the choice of the client-credentials flow |
 | `rest.authentication.oauth.client-id`, `…client-secret` | The client the token is asked for |
 | `rest.authentication.oauth.basic` | `true` sends the client in an `Authorization` header instead of in the token request |
-| `rest.connect-timeout`, `rest.read-timeout` | How long connecting and answering may take, as the number of milliseconds version 1 expected or written with a unit (`1500ms`, `PT20S`); 1.5 and 10 seconds by default |
+| `rest.connect-timeout`, `rest.read-timeout` | How long connecting and answering may take, as an ISO-8601 duration (`PT1.5S`, `PT20S`); 1.5 and 10 seconds by default |
 | `rest.proxy.host`, `rest.proxy.port` | The HTTP proxy the cockpit server is reached through |
 | `rest.proxy.username`, `rest.proxy.password` | The user that proxy expects, where it expects one |
 | `rest.verify-ssl` | `false` switches the certificate check off altogether |
@@ -239,9 +248,9 @@ worker of the cockpit is a worker on the same cluster, so it is opened the way t
 own. The three finer levels the four poll and stream keys had are gone with them. Those settings
 describe a connection rather than a task, and the adapter keeps them per adapter id.
 
-Two things behave differently although they are spelled the same. The timeouts accept the number of
-milliseconds version 1 expected, and they accept the spelling both platforms use; their defaults are
-version 1's, 1.5 and 10 seconds. And every setting is read and checked while the application starts,
+Two things behave differently although they are spelled the same. The timeouts take an ISO-8601
+duration only. Version 1 counted milliseconds, so `connect-timeout: 1500` now ends the start, and the
+message shows `PT1.5S`. Their defaults are version 1's, 1.5 and 10 seconds. And every setting is read and checked while the application starts,
 rather than when the first event arrives, so the log of the first boot is what you work from.
 
 `workflow-visibility-timeout` said how long version 1 would keep asking the cluster for a workflow it had

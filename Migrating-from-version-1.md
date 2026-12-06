@@ -50,6 +50,11 @@ the waiting it configured. The Camunda 8 adapter has a key of that name, and the
 still has read that key. The [Configuration](Configuration#where-the-cockpit-still-waits) page says
 when they wait.
 
+A key which holds a time takes an ISO-8601 duration only, such as `PT10S`. Version 1 counted
+milliseconds for `rest.connect-timeout` and `rest.read-timeout`, so `1500` now ends the start, and the
+message shows `PT1.5S`. The one key this adapter adds, `vanillabp.adapters.<id>.cockpit.suspension-check-interval`,
+follows the same rule, and `PT0S` switches it off. The [Configuration](Configuration) page has the details.
+
 A key which is gone, `rest.log` and `rest.retry.*` among them, does nothing on Spring Boot if you
 leave it standing. On Quarkus it ends the build with a message naming it, because that platform refuses
 a key below `vanillabp` which nothing reads. A workflow module which writes some of its keys and leaves

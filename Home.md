@@ -633,7 +633,7 @@ reports it at once, in the same way as the check:
   `suspendedBefore`) is not read again. A waiting outbox entry runs into the same workflow every 30
   seconds, and only the first time costs a search.
 - If the workflow runs again by the time the adapter reads it, nothing is reported.
-- It also works with `suspension-check-interval: 0`. Then a suspension your application runs into is
+- It also works with `suspension-check-interval: PT0S`. Then a suspension your application runs into is
   still shown, but a resumption never is.
 
 Your application still gets the `WorkflowSuspendedException`. Catch it where a user completes a task,

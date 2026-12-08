@@ -88,15 +88,16 @@ The key stands at the adapter id, because the cockpit asks each cluster on its o
 workflow module, a workflow or a task, it ends the start, and the message names the key at the adapter.
 A `cockpit` section at an adapter id which is not of type `camunda8` ends the start.
 
-A value in any other form also ends the start: a bare number, a short form such as `30m`, a bare `0` or a
-negative value. Spring Boot would read a bare number as milliseconds and Quarkus as seconds, so it is read
-as neither. The message names the key and the ISO form of what you probably meant:
+A value in any other form also ends the start: a bare number, a short form such as `30m`, a bare `0`, a
+negative value or an empty value. Spring Boot reads a bare number as milliseconds and Quarkus as seconds,
+so it is read as neither. The message names the key and the ISO form of both readings:
 
 ```
-'vanillabp.adapters.c8.cockpit.suspension-check-interval' is 3600000, a number without a unit. Spring Boot would read it as milliseconds and Quarkus as seconds, so it is read as neither. Write an ISO-8601 duration: 'PT1H' if you meant 3600000 milliseconds.
+'vanillabp.adapters.c8.cockpit.suspension-check-interval' is 3600000, a number without a unit. Spring Boot reads such a number as milliseconds and Quarkus as seconds, so VanillaBP reads neither. Write an ISO-8601 duration: 'PT1H' if you meant 3600000 milliseconds, or 'PT1000H' if you meant 3600000 seconds.
 ```
 
-`1h` gets `PT1H` the same way, and `0` gets a message which names `PT0S`. What the check asks and what it reports is described in
+`1h` gets `PT1H` the same way, and `0` gets a message which names `PT0S`. An empty value does not mean
+the default: the message says to write a duration or to remove the key, which keeps `PT1H`. What the check asks and what it reports is described in
 [When somebody suspends a workflow](Home#when-somebody-suspends-a-workflow).
 
 The key is read on both platforms. An IDE does not offer it, because the Spring Boot metadata cannot

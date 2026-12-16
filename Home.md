@@ -77,6 +77,11 @@ is this line. 8.8 and 8.9 are bugfix lines: they take fixes, and nothing which n
 cluster. Only the 8.10 line reports a cancelled case, see
 [what each of them reports](#what-each-of-them-reports).
 
+Import the BOM of your platform (Spring Boot or Quarkus) first, then `io.vanillabp:vanillabp-bom` and
+`io.vanillabp.businesscockpit:business-cockpit-bom`, as [Taking versions](https://github.com/vanillabp/adapter-platform-integration/wiki/Platform-integrations#taking-versions-the-platform-bom-first)
+in the VanillaBP wiki explains. The cockpit adapter is not part of these BOMs, so its dependency below keeps a
+version of its own.
+
 ### Spring Boot
 
 One dependency; it pulls in the platform-neutral half of the cockpit adapter:
